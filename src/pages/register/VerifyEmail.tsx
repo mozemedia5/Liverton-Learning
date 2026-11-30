@@ -132,7 +132,7 @@ export default function VerifyEmail() {
           {/* Brand Logo Container */}
           <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-lg border border-gray-100 dark:border-gray-800 flex items-center justify-center bg-white p-2 mb-3">
             <img
-              src="/logo.png"
+              src="/golearn-icon.png"
               alt="Liverton Logo"
               className="w-full h-full object-contain"
             />

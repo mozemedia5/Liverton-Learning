@@ -294,7 +294,7 @@ export default function Courses() {
             </Button>
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-zinc-900">
-                <img src="/logo.png" alt="Liverton Learning" className="h-[88%] w-[88%] object-contain" />
+                <img src="/golearn-icon.png" alt="Liverton Learning" className="h-[88%] w-[88%] object-contain" />
               </div>
               <div className="min-w-0">
                 <p className="truncate text-base font-bold">Modules</p>

@@ -65,7 +65,7 @@ export default function About() {
             <div className="flex justify-center">
               <div className="w-16 h-16 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl flex items-center justify-center overflow-hidden transition-transform duration-300 hover:scale-110 shadow-md">
                 <img
-                  src="/logo.png"
+                  src="/golearn-icon.png"
                   alt="Liverton Learning Logo"
                   className="w-[90%] h-[90%] object-contain"
                 />

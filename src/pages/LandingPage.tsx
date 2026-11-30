@@ -54,7 +54,7 @@ const imageSources = [
 function Logo() {
   return (
     <span className="liverton-logo" aria-label="Liverton">
-      <span className="liverton-logo-mark"><img src="/liverton-mark.jpg" alt="" /></span>
+      <span className="liverton-logo-mark"><img src="/golearn-icon.png" alt="" /></span>
       <span className="liverton-logo-wordmark">liverton <span className="liverton-logo-learning">learning</span><span className="liverton-logo-dot">.</span></span>
     </span>
   );

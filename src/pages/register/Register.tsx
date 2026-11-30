@@ -192,7 +192,7 @@ export default function Register() {
           {/* Brand Logo Container */}
           <div className="auth-brand-mark flex items-center justify-center mb-3">
             <img
-              src="/liverton-mark.jpg"
+              src="/golearn-icon.png"
               alt="Liverton Logo"
               className="w-full h-full object-cover"
             />

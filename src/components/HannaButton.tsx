@@ -723,7 +723,7 @@ export function HannaButton() {
           <div className="flex items-center gap-3">
             <div className="relative flex items-center">
               <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center overflow-hidden z-10">
-                <img src="/logo.png" alt="Liverton" className="w-[85%] h-[85%] object-contain" />
+                <img src="/golearn-icon.png" alt="Liverton" className="w-[85%] h-[85%] object-contain" />
               </div>
               <div className="w-8 h-8 rounded-lg bg-black border border-slate-200 dark:border-slate-800 flex items-center justify-center overflow-hidden -ml-3.5 z-20 shadow-md">
                 <div className="scale-[1.6]">
@@ -995,7 +995,7 @@ export function HannaButton() {
 
           <div className="relative flex items-center ml-1">
             <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center overflow-hidden z-10">
-              <img src="/logo.png" alt="Liverton" className="w-[85%] h-[85%] object-contain" />
+              <img src="/golearn-icon.png" alt="Liverton" className="w-[85%] h-[85%] object-contain" />
             </div>
             <div className="w-9 h-9 rounded-xl bg-black border border-slate-200 dark:border-slate-800 flex items-center justify-center overflow-hidden -ml-4 z-20 shadow-md">
               <div className="scale-[1.6]">

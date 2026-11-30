@@ -311,8 +311,8 @@ export function showNotification(payload: NotificationPayload): Notification | n
   try {
     const notification = new Notification(payload.title, {
       body: payload.message,
-      icon: payload.icon || '/liverton-icon.png',
-      badge: payload.badge || '/liverton-badge.png',
+      icon: payload.icon || '/golearn-icon.png',
+      badge: payload.badge || '/icons/golearn-badge.png',
       tag: payload.tag || 'announcement',
       data: payload.data || {},
       requireInteraction: true, // Keep notification visible until user interacts

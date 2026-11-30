@@ -17,8 +17,8 @@ messaging.onBackgroundMessage((payload) => {
   const data = payload.data || {};
   self.registration.showNotification(notification.title || 'Liverton Learning', {
     body: notification.body || 'You have a new notification.',
-    icon: '/liverton-icon.png',
-    badge: '/liverton-badge.png',
+    icon: '/golearn-icon.png',
+    badge: '/icons/golearn-badge.png',
     tag: data.notificationId || 'liverton-notification',
     data: { redirectUrl: data.redirectUrl || '/announcements' },
   });

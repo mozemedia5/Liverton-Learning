@@ -180,7 +180,7 @@ export default function SideNavbar() {
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-lg overflow-hidden transition-transform duration-300 hover:scale-110">
               <img
-                src="/logo.png"
+                src="/golearn-icon.png"
                 alt="Liverton Learning Logo"
                 className="w-[90%] h-[90%] object-contain"
               />

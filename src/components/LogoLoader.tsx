@@ -12,7 +12,7 @@ export default function LogoLoader({ message = 'Loading Liverton…', size = 'md
       <div className="flex flex-col items-center gap-7">
         <div className={`liverton-loader-mark ${markSize}`}>
           <span className="liverton-loader-orbit" />
-          <img src="/icons/liverton-icon-master.png" alt="Liverton Learning" className="liverton-loader-image" />
+          <img src="/golearn-icon.png" alt="Liverton Learning" className="liverton-loader-image" />
         </div>
         <div className="flex flex-col items-center gap-3">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/65">{message}</p>

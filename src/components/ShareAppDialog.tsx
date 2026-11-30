@@ -195,7 +195,7 @@ export default function ShareAppDialog({ open, onClose }: ShareAppDialogProps) {
   const sharePinterest = () => {
     const url = encodeURIComponent(shareUrl);
     const desc = encodeURIComponent(shareText);
-    const media = encodeURIComponent(`${APP_BASE_URL}/icons/liverton-icon-512.png`);
+    const media = encodeURIComponent(`${APP_BASE_URL}/icons/golearn-512.png`);
     window.open(`https://pinterest.com/pin/create/button/?url=${url}&media=${media}&description=${desc}`, '_blank');
   };
 
