@@ -628,6 +628,54 @@ service cloud.firestore {
         request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if false;
     }
+    match /mentoryGroups/{groupId} {
+      allow read: if isAuthenticated() && (resource.data.status == 'open' || resource.data.ownerId == currentUserId() || isGroupMember(groupId));
+      allow create: if isAuthenticated() && request.resource.data.ownerId == currentUserId() && request.resource.data.status in ['open','closed'] && request.resource.data.capacity >= 2 && request.resource.data.capacity <= 100;
+      allow update: if isAuthenticated() && resource.data.ownerId == currentUserId() && request.resource.data.ownerId == currentUserId() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','description','objectives','capacity','format','status','updatedAt']);
+      allow delete: if false;
+    }
+    function isGroupMember(groupId) {
+      return isAuthenticated() && exists(/databases/$(database)/documents/mentoryGroupMemberships/$(groupId + '__' + currentUserId())) &&
+        get(/databases/$(database)/documents/mentoryGroupMemberships/$(groupId + '__' + currentUserId())).data.status == 'active';
+    }
+    match /mentoryGroupMemberships/{membershipId} {
+      allow read: if isAuthenticated() && (resource.data.userId == currentUserId() || get(/databases/$(database)/documents/mentoryGroups/$(resource.data.groupId)).data.ownerId == currentUserId());
+      allow create: if isAuthenticated() && request.resource.data.userId == currentUserId() && membershipId == request.resource.data.groupId + '__' + currentUserId() &&
+        exists(/databases/$(database)/documents/mentoryGroups/$(request.resource.data.groupId)) &&
+        get(/databases/$(database)/documents/mentoryGroups/$(request.resource.data.groupId)).data.status == 'open' &&
+        ((request.resource.data.role == 'mentor' && get(/databases/$(database)/documents/mentoryGroups/$(request.resource.data.groupId)).data.ownerId == currentUserId() && request.resource.data.status == 'active') ||
+         (request.resource.data.role == 'mentee' && request.resource.data.status == 'pending'));
+      allow update: if isAuthenticated() && resource.data.status == 'pending' && request.resource.data.groupId == resource.data.groupId && request.resource.data.userId == resource.data.userId &&
+        get(/databases/$(database)/documents/mentoryGroups/$(resource.data.groupId)).data.ownerId == currentUserId() && request.resource.data.status in ['active','declined'];
+      allow delete: if false;
+    }
+    match /mentoryProgrammes/{programmeId} {
+      allow read: if isAuthenticated() && (resource.data.status == 'open' || resource.data.organizerId == currentUserId() || exists(/databases/$(database)/documents/mentoryEnrollments/$(programmeId + '__' + currentUserId())));
+      allow create: if isAuthenticated() && request.resource.data.organizerId == currentUserId() && request.resource.data.capacity >= 1 && request.resource.data.capacity <= 500;
+      allow update: if isAuthenticated() && resource.data.organizerId == currentUserId() && request.resource.data.organizerId == currentUserId();
+      allow delete: if false;
+    }
+    match /mentoryApplications/{applicationId} {
+      allow read: if isAuthenticated() && (resource.data.applicantId == currentUserId() || get(/databases/$(database)/documents/mentoryProgrammes/$(resource.data.programmeId)).data.organizerId == currentUserId());
+      allow create: if isAuthenticated() && applicationId == request.resource.data.programmeId + '__' + currentUserId() && request.resource.data.applicantId == currentUserId() && request.resource.data.status == 'pending' &&
+        get(/databases/$(database)/documents/mentoryProgrammes/$(request.resource.data.programmeId)).data.status == 'open';
+      allow update: if isAuthenticated() && resource.data.status == 'pending' && request.resource.data.applicantId == resource.data.applicantId && request.resource.data.programmeId == resource.data.programmeId &&
+        get(/databases/$(database)/documents/mentoryProgrammes/$(resource.data.programmeId)).data.organizerId == currentUserId() && request.resource.data.status in ['accepted','declined'];
+      allow delete: if false;
+    }
+    match /mentoryEnrollments/{enrollmentId} {
+      allow read: if isAuthenticated() && (resource.data.participantId == currentUserId() || get(/databases/$(database)/documents/mentoryProgrammes/$(resource.data.programmeId)).data.organizerId == currentUserId());
+      allow create: if isAuthenticated() && enrollmentId == request.resource.data.programmeId + '__' + request.resource.data.participantId &&
+        existsAfter(/databases/$(database)/documents/mentoryApplications/$(enrollmentId)) && getAfter(/databases/$(database)/documents/mentoryApplications/$(enrollmentId)).data.status == 'accepted' &&
+        get(/databases/$(database)/documents/mentoryProgrammes/$(request.resource.data.programmeId)).data.organizerId == currentUserId();
+      allow update, delete: if false;
+    }
+    match /mentoryMilestones/{milestoneId} {
+      allow read: if isMentoryMember(resource.data.mentorshipId);
+      allow create: if isAuthenticated() && request.resource.data.createdBy == currentUserId() && isMentoryMember(request.resource.data.mentorshipId) && request.resource.data.title is string && request.resource.data.title.size() <= 160;
+      allow update: if isMentoryMember(resource.data.mentorshipId) && request.resource.data.mentorshipId == resource.data.mentorshipId && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.status in ['not_started','in_progress','completed'];
+      allow delete: if false;
+    }
     match /{collectionName}/{document=**} {
       allow read, write: if isPlatformAdmin() ||
         (isAuthenticated() && collectionName in [

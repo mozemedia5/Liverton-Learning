@@ -239,6 +239,10 @@
     {
       "path": "/pwa-debug",
       "title": "PWA Diagnostics"
+    },
+    {
+      "path": "/mentory/community",
+      "title": "Mentory Groups and Programmes"
     }
   ]
 }
