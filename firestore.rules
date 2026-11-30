@@ -29,6 +29,10 @@ service cloud.firestore {
       return isAuthenticated() && exists(/databases/$(database)/documents/mentorships/$(mentorshipId)) &&
         currentUserId() in get(/databases/$(database)/documents/mentorships/$(mentorshipId)).data.participants;
     }
+    function notificationHasAudience(notification, audience) {
+      let value = notification.get('targetAudience', []);
+      return (value is list && audience in value) || (value is string && value == audience);
+    }
     function currentUserSchoolId() {
       return currentUserData().schoolId;
     }
@@ -121,11 +125,11 @@ service cloud.firestore {
           currentUserId() in resource.data.get('targetUsers', []) ||
           resource.data.get('targetEmail', '') == request.auth.token.email ||
           resource.data.get('senderId', '') == currentUserId() ||
-          resource.data.get('targetAudience', []).hasAny(['all']) ||
-          (isStudent() && resource.data.get('targetAudience', []).hasAny(['students'])) ||
-          (isTeacher() && resource.data.get('targetAudience', []).hasAny(['teachers'])) ||
-          (isParent() && resource.data.get('targetAudience', []).hasAny(['parents'])) ||
-          (isSchoolAdmin() && resource.data.get('targetAudience', []).hasAny(['school_admins']))
+          notificationHasAudience(resource.data, 'all') ||
+          (isStudent() && notificationHasAudience(resource.data, 'students')) ||
+          (isTeacher() && notificationHasAudience(resource.data, 'teachers')) ||
+          (isParent() && notificationHasAudience(resource.data, 'parents')) ||
+          (isSchoolAdmin() && notificationHasAudience(resource.data, 'school_admins'))
         ));
       allow create, update: if isPlatformAdmin();
       allow create: if isAuthenticated() &&
@@ -152,10 +156,17 @@ service cloud.firestore {
           get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.status == 'withdrawn'));
       // Account setup reminders are system-generated and may only target the
       // authenticated user who owns the reminder document.
-      allow create, update: if isAuthenticated() &&
-        request.resource.data.senderRole == 'system' &&
-        request.resource.data.senderId == 'liverton-system' &&
-        request.resource.data.targetUsers.hasOnly([currentUserId()]);
+      allow create: if isAuthenticated() &&
+        request.resource.data.senderRole == 'system' && request.resource.data.senderId == 'liverton-system' &&
+        request.resource.data.targetUsers is list && request.resource.data.targetUsers.size() == 1 &&
+        request.resource.data.targetUsers[0] == currentUserId();
+      // Users may only dismiss/read their own existing system reminder; all other fields are immutable.
+      allow update: if isAuthenticated() && resource.data.senderRole == 'system' &&
+        resource.data.senderId == 'liverton-system' && resource.data.recipientId == currentUserId() &&
+        request.resource.data.recipientId == currentUserId() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'isHidden','isRead','updatedAt','setupPercentage','missingSteps','role'
+        ]);
       allow delete: if isPlatformAdmin();
     }
     match /chats/{chatId} {
@@ -302,7 +313,8 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read, write: if isAuthenticated() &&
           get(/databases/$(database)/documents/hannaChats/$(chatId)).data.userId == currentUserId();
-        allow create: if isAuthenticated();
+        allow create: if isAuthenticated() &&
+          get(/databases/$(database)/documents/hannaChats/$(chatId)).data.userId == currentUserId();
       }
     }
     match /hanna_chats/{chatId} {

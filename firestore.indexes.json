@@ -42,7 +42,7 @@
     },
     {
       "collectionGroup": "chats",
-      "queryScope": "Collection",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "userId",
@@ -56,7 +56,7 @@
     },
     {
       "collectionGroup": "messages",
-      "queryScope": "Collection",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "chatId",
@@ -70,7 +70,7 @@
     },
     {
       "collectionGroup": "hanna_chats",
-      "queryScope": "Collection",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "userId",
@@ -84,7 +84,7 @@
     },
     {
       "collectionGroup": "hanna_messages",
-      "queryScope": "Collection",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "chatId",
@@ -98,7 +98,7 @@
     },
     {
       "collectionGroup": "marketplace_items",
-      "queryScope": "Collection",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "teamId",
@@ -112,7 +112,7 @@
     },
     {
       "collectionGroup": "documents",
-      "queryScope": "Collection",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "ownerId",
@@ -126,7 +126,7 @@
     },
     {
       "collectionGroup": "documents",
-      "queryScope": "Collection",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "sharedWith",
@@ -140,7 +140,7 @@
     },
     {
       "collectionGroup": "documents",
-      "queryScope": "Collection",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "schoolId",
@@ -274,6 +274,20 @@
         },
         {
           "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "hannaChats",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "userId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "updatedAt",
           "order": "DESCENDING"
         }
       ]

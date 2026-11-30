@@ -28,13 +28,13 @@ export default function HannaActivityIndicator({ stage, compact = false }: { sta
     <div className={`flex items-center ${compact ? 'gap-2' : 'gap-3'}`} role="status" aria-live="polite">
       <div className={`relative grid shrink-0 place-items-center rounded-2xl bg-[#1e1f20] ${compact ? 'h-8 w-8' : 'h-11 w-11'}`}>
         <GeminiSparkle size={compact ? 20 : 28} animating />
-        <span className="absolute inset-0 rounded-2xl border border-[#4285F4]/40 animate-ping opacity-25" aria-hidden="true" />
+        <span className="absolute inset-0 rounded-2xl border border-[#10a37f]/40 animate-ping opacity-25" aria-hidden="true" />
       </div>
       <div className="min-w-0">
         <p className={`${compact ? 'text-[11px]' : 'text-xs'} font-medium text-slate-700 dark:text-[#e3e3e3]`}>
           {labels[labelIndex]}
         </p>
-        {!compact && <p className="mt-0.5 text-[10px] text-slate-400 dark:text-[#c4c7c5]">Gemini AI is generating your response</p>}
+        {!compact && <p className="mt-0.5 text-[10px] text-slate-400 dark:text-[#c4c7c5]">Hanna is preparing your response</p>}
       </div>
     </div>
   );

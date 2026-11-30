@@ -27,8 +27,8 @@ import { IMAGE_CAPABLE_GEMINI_MODELS, SERVER_SUPPORTED_GEMINI_MODELS } from '@/l
 import { uploadToCloudinary, mapFileToCloudinaryType } from '@/services/cloudinaryService';
 import { filterHannaSessions } from '@/lib/hannaArchive';
 import {
-  addDoc, collection, deleteDoc, doc, increment, onSnapshot, query, serverTimestamp,
-  updateDoc, where,
+  addDoc, collection, deleteDoc, doc, getDocs, increment, onSnapshot, query, serverTimestamp,
+  updateDoc, where, writeBatch, setDoc,
 } from 'firebase/firestore';
 import {
   Archive, ArrowUpRight, BookOpen, Camera, Check, Code2, ChevronDown, ChevronLeft, ClipboardList, Copy, Download, ExternalLink, FileDown,
@@ -96,7 +96,7 @@ function AttachmentPreview({ attachment, onPreview }: { attachment: HannaAttachm
   if (isImage) return <button type="button" onClick={() => onPreview(attachment)} aria-label={`Preview ${attachment.name}`} className="group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#1e1f20] text-left"><img src={attachment.url} alt="Attached image" className="h-24 w-32 object-cover transition group-hover:scale-105" /><span className="absolute inset-x-1.5 bottom-1 hidden rounded bg-black/65 px-1 py-0.5 text-[9px] text-white group-hover:block">Preview image</span></button>;
   if (attachment.mimeType.startsWith('video/')) return <div className="w-48 overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-black p-1"><video src={attachment.url} controls preload="metadata" className="h-24 w-full rounded-xl object-cover" /><span className="block truncate px-1 py-1 text-[9px] text-white/80">{attachment.name}</span></div>;
   if (attachment.mimeType.startsWith('audio/')) return <div className="w-64 max-w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1e1f20] p-2"><audio src={attachment.url} controls preload="metadata" className="h-8 w-full" /><span className="mt-1 block truncate text-[9px] text-slate-500 dark:text-[#c4c7c5]">{attachment.name}</span></div>;
-  return <span className="inline-flex items-center gap-1.5 rounded-xl bg-black/5 dark:bg-white/10 px-2.5 py-1 text-[11px] font-medium"><Paperclip className="h-3.5 w-3.5 text-[#4285F4]" />{attachment.name}</span>;
+  return <span className="inline-flex items-center gap-1.5 rounded-xl bg-black/5 dark:bg-white/10 px-2.5 py-1 text-[11px] font-medium"><Paperclip className="h-3.5 w-3.5 text-[#10a37f]" />{attachment.name}</span>;
 }
 
 function millis(ts: TimestampLike) {
@@ -131,20 +131,20 @@ async function exportImage(image: HannaImageResult) {
   if (!response.ok) throw new Error('Image export failed');
   const blob = await response.blob();
   const file = new File([blob], `${safeFilename(image.title)}.${blob.type.split('/')[1] || 'jpg'}`, { type: blob.type || 'image/jpeg' });
-  if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: image.title, text: `Image from Gemini research. Source: ${image.sourceUrl}` }); return 'shared'; }
+  if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: image.title, text: `Image from Hanna research. Source: ${image.sourceUrl}` }); return 'shared'; }
   await downloadImage(image); return 'downloaded';
 }
 
 function SourceCard({ source, index, onOpen }: { source: HannaSource; index: number; onOpen: (source: HannaSource) => void }) {
   return (
-    <button onClick={() => onOpen(source)} className="group w-full rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#1e1f20] p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#4285F4]/60 hover:shadow-md">
+    <button onClick={() => onOpen(source)} className="group w-full rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#1e1f20] p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#10a37f]/60 hover:shadow-md">
       <div className="flex items-start gap-2.5">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-blue-500/10 text-[11px] font-bold text-[#4285F4]">{index + 1}</span>
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-[#10a37f]/10 text-[11px] font-bold text-[#10a37f]">{index + 1}</span>
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-xs font-semibold text-slate-800 dark:text-[#e3e3e3]">{source.title || 'Untitled source'}</span>
-          <span className="mt-1 flex items-center gap-1 text-[10px] font-medium text-[#4285F4]"><Globe2 className="h-3 w-3" />{domain(source.url)}</span>
+          <span className="mt-1 flex items-center gap-1 text-[10px] font-medium text-[#10a37f]"><Globe2 className="h-3 w-3" />{domain(source.url)}</span>
         </span>
-        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:text-[#4285F4]" />
+        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:text-[#10a37f]" />
       </div>
       {source.citedText && <p className="mt-2 line-clamp-2 border-t border-slate-100 dark:border-white/10 pt-2 text-[10px] leading-relaxed text-slate-500 dark:text-[#c4c7c5]">{source.citedText}</p>}
     </button>
@@ -189,6 +189,7 @@ export default function HannaChatIntegrated() {
   const [pptxAnimation, setPptxAnimation] = useState<HannaPptxAnimation>('calm');
 
   const abortRef = useRef<AbortController | null>(null);
+  const legacyMigrationUserRef = useRef<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -201,6 +202,55 @@ export default function HannaChatIntegrated() {
   const visibleSessions = useMemo(() => filterHannaSessions(sessions, showArchivedSessions, searchQuery, currentUser?.uid || ''), [sessions, searchQuery, currentUser, showArchivedSessions]);
   const archivedSessionCount = useMemo(() => sessions.filter(session => session.archived).length, [sessions]);
   const latestHannaMessage = [...messages].reverse().find(m => m.senderRole === 'hanna');
+
+  useEffect(() => {
+    if (!currentUser || legacyMigrationUserRef.current === currentUser.uid) return;
+    legacyMigrationUserRef.current = currentUser.uid;
+    const migrateLegacyChats = async () => {
+      try {
+        const [legacySnapshot, modernSnapshot] = await Promise.all([
+          getDocs(query(collection(db, 'hannaChats'), where('userId', '==', currentUser.uid))),
+          getDocs(query(collection(db, 'hanna_chats'), where('userId', '==', currentUser.uid))),
+        ]);
+        const migrated = new Set(modernSnapshot.docs.map(item => item.data().legacySourceId).filter(Boolean));
+        for (const legacyChat of legacySnapshot.docs) {
+          if (migrated.has(legacyChat.id)) continue;
+          const legacyData = legacyChat.data();
+          const legacyMessages = await getDocs(collection(db, 'hannaChats', legacyChat.id, 'messages'));
+          const sameIdChat = modernSnapshot.docs.find(item => item.id === legacyChat.id);
+          const modernChat = doc(db, 'hanna_chats', sameIdChat ? `${legacyChat.id}-legacy` : legacyChat.id);
+          await setDoc(modernChat, {
+            userId: currentUser.uid,
+            title: legacyData.title || 'Imported chat',
+            createdAt: legacyData.createdAt || serverTimestamp(),
+            updatedAt: legacyData.updatedAt || legacyData.createdAt || serverTimestamp(),
+            messageCount: legacyMessages.size,
+            legacySourceId: legacyChat.id,
+          });
+          let batch = writeBatch(db);
+          let pending = 0;
+          for (const legacyMessage of legacyMessages.docs) {
+            const old = legacyMessage.data();
+            const messageRef = doc(collection(db, 'hanna_messages'));
+            batch.set(messageRef, {
+              chatId: modernChat.id,
+              senderId: old.role === 'user' ? currentUser.uid : 'hanna',
+              senderName: old.role === 'user' ? (currentUser.displayName || 'You') : 'Hanna',
+              senderRole: old.role === 'user' ? 'user' : 'hanna',
+              content: old.content || '',
+              createdAt: old.timestamp || old.createdAt || legacyData.createdAt || serverTimestamp(),
+            });
+            if (++pending === 450) { await batch.commit(); batch = writeBatch(db); pending = 0; }
+          }
+          if (pending) await batch.commit();
+          migrated.add(legacyChat.id);
+        }
+      } catch (error) {
+        console.warn('Could not import all legacy Hanna conversations yet:', error);
+      }
+    };
+    void migrateLegacyChats();
+  }, [currentUser]);
 
   useEffect(() => {
     if (!currentUser) { setSessionsLoaded(true); return; }
@@ -233,7 +283,7 @@ export default function HannaChatIntegrated() {
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }); }, [messages, streamingText]);
 
   const createSession = async () => {
-    if (!currentUser) throw new Error('Please sign in to use Gemini AI.');
+    if (!currentUser) throw new Error('Please sign in to use Hanna AI.');
     const ref = await addDoc(collection(db, 'hanna_chats'), { userId: currentUser.uid, title: 'New chat', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), messageCount: 0 });
     setCurrentChatId(ref.id); setSearchParams({ session: ref.id }); return ref.id;
   };
@@ -254,7 +304,7 @@ export default function HannaChatIntegrated() {
   const send = async (preset?: string) => {
     const text = (preset || inputValue).trim();
     if ((!text && attachments.length === 0) || isGenerating || !currentUser) return;
-    if (!geminiReady) { toast.error('Gemini API is not configured for this environment.'); return; }
+    if (!geminiReady) { toast.error('Hanna API is not configured for this environment.'); return; }
     setInputValue(''); setIsGenerating(true); setStreamingText(''); setResearchStage('planning');
     if (composerRef.current) composerRef.current.style.height = 'auto';
     const activeAttachments = attachments; setAttachments([]);
@@ -286,15 +336,15 @@ export default function HannaChatIntegrated() {
       const controller = new AbortController(); abortRef.current = controller;
       const reply = await streamHannaReply(history, groundedPrompt || 'Please analyze the attached files.', activeAttachments, partial => setStreamingText(partial), controller.signal, { userName: userData?.fullName || 'User', userRole: userRole || 'student', customInstructions: userData?.hannaPersonalization?.customInstructions || '' }, chatId, hannaMode, selectedModelId);
       const finalText = reply.trim();
-      await addDoc(collection(db, 'hanna_messages'), { chatId, senderId: 'hanna-ai', senderName: 'Gemini', senderRole: 'hanna', content: finalText, sources: resultSources, images: resultImages, createdAt: serverTimestamp() });
+      await addDoc(collection(db, 'hanna_messages'), { chatId, senderId: 'hanna-ai', senderName: 'Hanna', senderRole: 'hanna', content: finalText, sources: resultSources, images: resultImages, createdAt: serverTimestamp() });
       const existingSession = sessions.find(s => s.id === chatId);
       const title = existingSession?.title === 'New chat' || !existingSession?.title
-        ? await generateSmartTitle(text || activeAttachments[0]?.name || 'Gemini conversation', { userName: userData?.fullName || 'User', userRole: userRole || 'student' })
+        ? await generateSmartTitle(text || activeAttachments[0]?.name || 'Hanna conversation', { userName: userData?.fullName || 'User', userRole: userRole || 'student' })
         : existingSession.title;
       await updateDoc(doc(db, 'hanna_chats', chatId), { updatedAt: serverTimestamp(), messageCount: increment(2), title });
       setPendingCreationAction(null);
       setResearchStage(resultSources.length || resultImages.length ? 'ready' : researchStage === 'partial' ? 'partial' : 'idle');
-    } catch (error) { if ((error as Error)?.name !== 'AbortError') toast.error(error instanceof Error ? error.message : 'Gemini could not complete this request.'); }
+    } catch (error) { if ((error as Error)?.name !== 'AbortError') toast.error(error instanceof Error ? error.message : 'Hanna could not complete this request.'); }
     finally { setIsGenerating(false); setStreamingText(''); abortRef.current = null; }
   };
 
@@ -340,14 +390,14 @@ export default function HannaChatIntegrated() {
     if (!latestHannaMessage?.content || artifactFormat || !currentUser) return;
     setArtifactFormat(format);
     try {
-      const sessionTitle = sessions.find(session => session.id === currentChatId)?.title || 'Gemini learning document';
+      const sessionTitle = sessions.find(session => session.id === currentChatId)?.title || 'Hanna learning document';
       const result = await exportHannaArtifact({ title: sessionTitle, content: latestHannaMessage.content, format, template: format === 'pptx' ? pptxTemplate : undefined, animation: format === 'pptx' ? pptxAnimation : undefined });
       const mimeType = format === 'pdf' ? 'application/pdf' : format === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
       const file = new File([result.blob], result.fileName, { type: mimeType });
       const fileUrl = await uploadToCloudinary(file, 'document', { showErrorToast: false, userId: currentUser.uid, referenceId: currentChatId || undefined, purpose: 'hanna_artifact' });
       await addDoc(collection(db, 'documents'), { title: sessionTitle.slice(0, 120), type: format === 'pdf' ? 'pdf' : 'file', ownerId: currentUser.uid, role: userRole || 'student', schoolId: (userData as any)?.schoolId ?? null, folderId: null, sharedWith: [], visibility: 'private', fileUrl, fileName: result.fileName, fileSize: result.blob.size, mimeType, pageCount: format === 'pdf' ? 0 : null, source: 'hanna', sourceChatId: currentChatId || null, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), version: 1 });
       toast.success(`${result.format.toUpperCase()} saved to Documents.`);
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Gemini could not create this document.'); }
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Hanna could not create this document.'); }
     finally { setArtifactFormat(null); }
   };
 
@@ -359,10 +409,10 @@ export default function HannaChatIntegrated() {
   const renameChat = async (session: ChatSession) => { const next = window.prompt('Rename conversation', session.title); if (next?.trim()) await updateDoc(doc(db, 'hanna_chats', session.id), { title: next.trim().slice(0, 80) }); };
   const toggleChatFlag = async (session: ChatSession, field: 'archived' | 'addedToHome') => { await updateDoc(doc(db, 'hanna_chats', session.id), { [field]: !session[field] }); };
   const addToTeams = async (session: ChatSession) => { const teamId = window.prompt('Enter the Liv Teams ID or name'); if (teamId?.trim()) { await updateDoc(doc(db, 'hanna_chats', session.id), { teamIds: [...(session.teamIds || []), teamId.trim()] }); toast.success('Conversation added to Liv Teams.'); } };
-  const shareChat = async (session: ChatSession, external: boolean) => { const link = `${window.location.origin}/features/hanna-ai?session=${session.id}`; if (external && navigator.share) await navigator.share({ title: session.title, text: 'A Gemini AI conversation', url: link }); else { await navigator.clipboard.writeText(link); toast.success('Share link copied to clipboard.'); } };
+  const shareChat = async (session: ChatSession, external: boolean) => { const link = `${window.location.origin}/features/hanna-ai?session=${session.id}`; if (external && navigator.share) await navigator.share({ title: session.title, text: 'A Hanna AI conversation', url: link }); else { await navigator.clipboard.writeText(link); toast.success('Share link copied to clipboard.'); } };
 
   return <>
-    <SEO title="Google Gemini AI Interface" description="Google Gemini AI interface clone built with precision Material Design 3." noIndex />
+    <SEO title="Hanna AI" description="Your Liverton learning assistant for study, teaching, research, and creating learning materials." noIndex />
     <div className="liv-hanna-page liv-gemini-shell flex h-[100dvh] min-h-0 overflow-hidden bg-[#f0f4f9] dark:bg-[#131314] text-slate-900 dark:text-[#e3e3e3] font-sans">
 
       {/* 300px Collapsible Desktop Navigation Sidebar & Mobile Drawer Menu */}
@@ -370,7 +420,7 @@ export default function HannaChatIntegrated() {
         <div className="p-4 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <button onClick={newChat} className="flex items-center gap-2.5 rounded-full bg-slate-200/70 dark:bg-[#2d2e31] px-4 py-2.5 text-xs font-semibold text-slate-800 dark:text-[#e3e3e3] hover:bg-slate-300/80 dark:hover:bg-[#37393e] transition">
-              <Plus className="h-4 w-4 text-[#4285F4]" />
+              <Plus className="h-4 w-4 text-[#10a37f]" />
               <span>New chat</span>
             </button>
             <button onClick={() => setIsHistoryOpen(false)} className="rounded-full p-2 text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10 lg:hidden" aria-label="Close menu">
@@ -380,19 +430,19 @@ export default function HannaChatIntegrated() {
 
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-[#c4c7c5]" />
-            <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder={showArchivedSessions ? 'Search archived chats' : 'Recent chats'} className="w-full rounded-full border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#131314] py-2 pl-9 pr-3 text-xs outline-none focus:border-[#4285F4]" />
+            <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder={showArchivedSessions ? 'Search archived chats' : 'Recent chats'} className="w-full rounded-full border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#131314] py-2 pl-9 pr-3 text-xs outline-none focus:border-[#10a37f]" />
           </div>
-          <button type="button" onClick={() => { setShowArchivedSessions(value => !value); setOpenSessionActions(null); }} className={`flex w-full items-center justify-between rounded-full border px-3 py-2 text-left text-xs transition ${showArchivedSessions ? 'border-[#4285F4]/50 bg-blue-500/10 text-[#4285F4]' : 'border-transparent text-slate-500 hover:bg-slate-200/60 dark:hover:bg-white/5'}`}><span className="flex items-center gap-2"><Archive className="h-3.5 w-3.5" />{showArchivedSessions ? 'Back to active chats' : 'Archived chats'}</span>{archivedSessionCount > 0 && <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] dark:bg-white/10">{archivedSessionCount}</span>}</button>
+          <button type="button" onClick={() => { setShowArchivedSessions(value => !value); setOpenSessionActions(null); }} className={`flex w-full items-center justify-between rounded-full border px-3 py-2 text-left text-xs transition ${showArchivedSessions ? 'border-[#10a37f]/50 bg-[#10a37f]/10 text-[#10a37f]' : 'border-transparent text-slate-500 hover:bg-slate-200/60 dark:hover:bg-white/5'}`}><span className="flex items-center gap-2"><Archive className="h-3.5 w-3.5" />{showArchivedSessions ? 'Back to active chats' : 'Archived chats'}</span>{archivedSessionCount > 0 && <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] dark:bg-white/10">{archivedSessionCount}</span>}</button>
         </div>
 
         {/* Conversation List */}
         <div className="flex-1 overflow-y-auto px-3 py-1 space-y-1 scrollbar-thin">
           {visibleSessions.length ? visibleSessions.map(session => (
-            <div key={session.id} className={`group relative flex items-center gap-2 rounded-full px-4 py-2 text-xs transition ${session.id === currentChatId ? 'bg-blue-500/10 font-bold text-[#4285F4]' : 'text-slate-700 dark:text-[#c4c7c5] hover:bg-slate-200/60 dark:hover:bg-white/5'}`}>
+            <div key={session.id} className={`group relative flex items-center gap-2 rounded-full px-4 py-2 text-xs transition ${session.id === currentChatId ? 'bg-[#10a37f]/10 font-bold text-[#10a37f]' : 'text-slate-700 dark:text-[#c4c7c5] hover:bg-slate-200/60 dark:hover:bg-white/5'}`}>
               <button className="flex min-w-0 flex-1 items-center gap-2.5 text-left" onClick={() => { setAutoResumeLatest(false); setCurrentChatId(session.id); setSearchParams({ session: session.id }); setIsHistoryOpen(false); setOpenSessionActions(null); }}>
                 <MessageSquare className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                 <span className="truncate">{session.title}</span>
-                {session.pinnedBy?.includes(currentUser?.uid || '') && <Pin className="h-3 w-3 shrink-0 rotate-45 text-[#4285F4]" />}
+                {session.pinnedBy?.includes(currentUser?.uid || '') && <Pin className="h-3 w-3 shrink-0 rotate-45 text-[#10a37f]" />}
               </button>
               <button onClick={() => setOpenSessionActions(openSessionActions === session.id ? null : session.id)} className="rounded-full p-1 text-slate-400 opacity-0 group-hover:opacity-100 transition hover:bg-slate-300 dark:hover:bg-white/10">
                 <MoreVertical className="h-3.5 w-3.5" />
@@ -432,23 +482,23 @@ export default function HannaChatIntegrated() {
             </button>
             <div className="flex items-center gap-2 min-w-0">
               <GeminiSparkle size={22} animating={isGenerating} />
-              <span className="text-base font-medium tracking-tight text-slate-800 dark:text-[#e3e3e3]">Gemini</span>
-              <span className="rounded-md bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-[#4285F4]">{SERVER_SUPPORTED_GEMINI_MODELS.find(model => model.id === selectedModelId)?.label || 'Gemini'}</span>
+              <span className="text-base font-medium tracking-tight text-slate-800 dark:text-[#e3e3e3]">Hanna</span>
+              <span className="rounded-md bg-[#10a37f]/10 px-2 py-0.5 text-[10px] font-semibold text-[#10a37f]">{SERVER_SUPPORTED_GEMINI_MODELS.find(model => model.id === selectedModelId)?.label || 'Hanna'}</span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <select aria-label="Gemini text model" value={selectedModelId} onChange={event => setSelectedModelId(event.target.value)} className="hidden max-w-[9rem] rounded-full border border-slate-200/80 bg-white px-2.5 py-1.5 text-[10px] font-medium text-slate-600 outline-none dark:border-white/10 dark:bg-[#1e1f20] dark:text-[#c4c7c5] sm:block">{SERVER_SUPPORTED_GEMINI_MODELS.map(model => <option key={model.id} value={model.id}>{model.label}</option>)}</select>
+            <select aria-label="Hanna text model" value={selectedModelId} onChange={event => setSelectedModelId(event.target.value)} className="hidden max-w-[9rem] rounded-full border border-slate-200/80 bg-white px-2.5 py-1.5 text-[10px] font-medium text-slate-600 outline-none dark:border-white/10 dark:bg-[#1e1f20] dark:text-[#c4c7c5] sm:block">{SERVER_SUPPORTED_GEMINI_MODELS.map(model => <option key={model.id} value={model.id}>{model.label}</option>)}</select>
             <div className="relative">
-              <button aria-expanded={showModeMenu} onClick={() => setShowModeMenu(v => !v)} className="flex items-center gap-2 rounded-full border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#1e1f20] px-3.5 py-1.5 text-xs font-medium transition hover:border-[#4285F4]">
-                <selectedMode.icon className="h-3.5 w-3.5 text-[#4285F4]" />
+              <button aria-expanded={showModeMenu} onClick={() => setShowModeMenu(v => !v)} className="flex items-center gap-2 rounded-full border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#1e1f20] px-3.5 py-1.5 text-xs font-medium transition hover:border-[#10a37f]">
+                <selectedMode.icon className="h-3.5 w-3.5 text-[#10a37f]" />
                 <span className="hidden sm:inline">{selectedMode.label}</span>
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
               </button>
               {showModeMenu && (
                 <div className="absolute right-0 top-10 z-30 w-64 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#1e1f20] p-2 shadow-2xl">
                   {HANNA_MODE_OPTIONS.map(option => (
-                    <button type="button" key={option.value} onClick={() => { setHannaMode(option.value); setShowModeMenu(false); }} className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition ${option.value === hannaMode ? 'bg-blue-500/10 text-[#4285F4]' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`}>
+                    <button type="button" key={option.value} onClick={() => { setHannaMode(option.value); setShowModeMenu(false); }} className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition ${option.value === hannaMode ? 'bg-[#10a37f]/10 text-[#10a37f]' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`}>
                       <option.icon className="mt-0.5 h-4 w-4 shrink-0" />
                       <div>
                         <span className="block text-xs font-semibold">{option.label}</span>
@@ -471,7 +521,7 @@ export default function HannaChatIntegrated() {
             {!messages.length && !isGenerating ? (
               <div className="flex min-h-[60vh] flex-col justify-center">
                 <div className="mb-8">
-                  <h1 className="text-4xl sm:text-5xl font-medium tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-[#4285F4] via-[#9B51E0] to-[#EA4335]">
+                  <h1 className="text-4xl sm:text-5xl font-medium tracking-tight text-[var(--liv-ink)] dark:text-white">
                     Hello, {userData?.fullName?.split(' ')[0] || 'there'}
                   </h1>
                   <p className="mt-2 text-3xl font-normal text-slate-400 dark:text-[#c4c7c5]">
@@ -484,12 +534,12 @@ export default function HannaChatIntegrated() {
                     <button
                       key={idx}
                       onClick={() => { setInputValue(item.prompt); composerRef.current?.focus(); }}
-                      className="group flex flex-col justify-between rounded-[20px] border border-slate-200/70 dark:border-white/10 bg-white dark:bg-[#1e1f20] p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#4285F4]/40 hover:shadow-md"
+                      className="group flex flex-col justify-between rounded-[20px] border border-slate-200/70 dark:border-white/10 bg-white dark:bg-[#1e1f20] p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#10a37f]/40 hover:shadow-md"
                     >
                       <span className="text-sm font-medium text-slate-800 dark:text-[#e3e3e3] line-clamp-2">{item.prompt}</span>
                       <div className="mt-4 flex items-center justify-between">
                         <span className="text-[11px] font-medium text-slate-400">{item.label}</span>
-                        <div className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 dark:bg-[#2d2e31] group-hover:bg-blue-500/10 text-slate-500 group-hover:text-[#4285F4] transition">
+                        <div className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 dark:bg-[#2d2e31] group-hover:bg-[#10a37f]/10 text-slate-500 group-hover:text-[#10a37f] transition">
                           <item.icon className="h-4 w-4" />
                         </div>
                       </div>
@@ -540,7 +590,7 @@ export default function HannaChatIntegrated() {
                               <button
                                 type="button"
                                 onClick={() => setFeedbackGiven(prev => ({ ...prev, [message.id]: 'up' }))}
-                                className={`rounded-full p-2 transition transform hover:scale-110 ${feedbackGiven[message.id] === 'up' ? 'text-blue-500 bg-blue-500/10' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-white/5'}`}
+                                className={`rounded-full p-2 transition transform hover:scale-110 ${feedbackGiven[message.id] === 'up' ? 'text-[#10a37f] bg-[#10a37f]/10' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-white/5'}`}
                                 aria-label="Good response"
                               >
                                 <ThumbsUp className="h-4 w-4" />
@@ -598,11 +648,11 @@ export default function HannaChatIntegrated() {
                               <button
                                 type="button"
                                 onClick={() => googleSearchResponse(message.content)}
-                                className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:text-[#4285F4] hover:bg-blue-500/10 transition transform hover:scale-110"
+                                className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:text-[#10a37f] hover:bg-[#10a37f]/10 transition transform hover:scale-110"
                                 title="Search Google"
                                 aria-label="Google Search"
                               >
-                                <span className="text-sm font-black tracking-tighter text-[#4285F4]">G</span>
+                                <span className="text-sm font-black tracking-tighter text-[#10a37f]">G</span>
                               </button>
                             </div>
                           )}
@@ -620,7 +670,7 @@ export default function HannaChatIntegrated() {
                       {streamingText ? (
                         <div className="space-y-2">
                           <HannaMarkdown text={streamingText} />
-                          <span className="inline-block h-4 w-1.5 animate-pulse rounded-full bg-[#4285F4]" />
+                          <span className="inline-block h-4 w-1.5 animate-pulse rounded-full bg-[#10a37f]" />
                         </div>
                       ) : (
                         <GeminiShimmerLoader statusText="Finishing preparing, please wait..." />
@@ -636,7 +686,7 @@ export default function HannaChatIntegrated() {
         {/* Floating Pill Chat Input Box Anchored at Bottom Center */}
         <footer className="liv-hanna-composer fixed bottom-0 inset-x-0 z-20 p-3 sm:pb-6 pointer-events-none">
           <div className="mx-auto max-w-[768px] w-full px-0 sm:px-4 pointer-events-auto">
-            <form onSubmit={e => { e.preventDefault(); void send(); }} className="liv-hanna-composer-form relative flex flex-col rounded-[32px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#1e1f20] p-3 shadow-xl transition focus-within:border-[#4285F4]/70">
+            <form onSubmit={e => { e.preventDefault(); void send(); }} className="liv-hanna-composer-form relative flex flex-col rounded-[32px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#1e1f20] p-3 shadow-xl transition focus-within:border-[#10a37f]/70">
               <input ref={fileRef} type="file" multiple accept="image/*,video/*,audio/*,.pdf,.doc,.docx" className="hidden" onChange={handleFile} />
               <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFile} />
 
@@ -645,7 +695,7 @@ export default function HannaChatIntegrated() {
                 <div className="flex flex-wrap gap-2 pb-2 px-2 border-b border-slate-100 dark:border-white/5 mb-1">
                   {attachments.map(att => (
                     <div key={att.url} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-[#2d2e31] px-3 py-1 text-xs font-medium text-slate-700 dark:text-[#e3e3e3]">
-                      <Paperclip className="h-3.5 w-3.5 text-[#4285F4]" />
+                      <Paperclip className="h-3.5 w-3.5 text-[#10a37f]" />
                       <span className="truncate max-w-[120px]">{att.name}</span>
                       <button type="button" onClick={() => setAttachments(prev => prev.filter(a => a.url !== att.url))} aria-label="Remove"><X className="h-3 w-3 hover:text-red-500" /></button>
                     </div>
@@ -655,7 +705,7 @@ export default function HannaChatIntegrated() {
 
               {showPromptMenu && (
                 <div className="mb-2 grid grid-cols-1 gap-1 rounded-2xl border border-slate-200/80 bg-slate-50 p-2 dark:border-white/10 dark:bg-[#131314] sm:grid-cols-2">
-                  {HANNA_CREATION_ACTIONS.map(action => <button type="button" key={action.label} onClick={() => applyCreationPrompt(action.prompt, action.label === 'Create image' ? 'image' : action.label === 'Create slides' ? 'slides' : undefined)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium hover:bg-white dark:hover:bg-white/10"><action.icon className="h-4 w-4 text-[#4285F4]" />{action.label}</button>)}
+                  {HANNA_CREATION_ACTIONS.map(action => <button type="button" key={action.label} onClick={() => applyCreationPrompt(action.prompt, action.label === 'Create image' ? 'image' : action.label === 'Create slides' ? 'slides' : undefined)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium hover:bg-white dark:hover:bg-white/10"><action.icon className="h-4 w-4 text-[#10a37f]" />{action.label}</button>)}
                 </div>
               )}
               {uploading && <div className="mb-2 flex items-center gap-2 px-2 text-[11px] text-slate-500"><HannaActivityIndicator stage="planning" compact /><span>Uploading attachment…</span></div>}
@@ -675,26 +725,26 @@ export default function HannaChatIntegrated() {
                   }
                 }}
                 rows={1}
-                placeholder="Ask Gemini"
+                placeholder="Ask Hanna"
                 className="w-full bg-transparent resize-none border-none outline-none px-4 py-1.5 text-base text-slate-900 dark:text-[#e3e3e3] placeholder:text-slate-400 dark:placeholder:text-[#c4c7c5] focus:ring-0 max-h-[200px]"
                 disabled={isGenerating}
               />
 
               <div className="flex items-center justify-between pt-1 px-1">
                 <div className="flex items-center gap-1">
-                  <button type="button" onClick={() => fileRef.current?.click()} className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:text-[#4285F4] hover:bg-slate-100 dark:hover:bg-white/5 transition" aria-label="Upload file">
+                  <button type="button" onClick={() => fileRef.current?.click()} className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:text-[#10a37f] hover:bg-slate-100 dark:hover:bg-white/5 transition" aria-label="Upload file">
                     <Plus className="h-5 w-5" />
                   </button>
-                  <button type="button" onClick={() => setShowPromptMenu(value => !value)} className={`grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:text-[#4285F4] hover:bg-slate-100 dark:hover:bg-white/5 transition ${showPromptMenu ? 'bg-blue-500/10 text-[#4285F4]' : ''}`} aria-label="Creation tools">
+                  <button type="button" onClick={() => setShowPromptMenu(value => !value)} className={`grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:text-[#10a37f] hover:bg-slate-100 dark:hover:bg-white/5 transition ${showPromptMenu ? 'bg-[#10a37f]/10 text-[#10a37f]' : ''}`} aria-label="Creation tools">
                     <Sparkles className="h-5 w-5" />
                   </button>
-                  <button type="button" onClick={() => cameraRef.current?.click()} className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:text-[#4285F4] hover:bg-slate-100 dark:hover:bg-white/5 transition" aria-label="Take a photo">
+                  <button type="button" onClick={() => cameraRef.current?.click()} className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:text-[#10a37f] hover:bg-slate-100 dark:hover:bg-white/5 transition" aria-label="Take a photo">
                     <Camera className="h-5 w-5" />
                   </button>
-                  <button type="button" onClick={() => void searchImages()} disabled={isImageSearching || !inputValue.trim()} className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:text-[#4285F4] hover:bg-slate-100 dark:hover:bg-white/5 transition disabled:opacity-40" aria-label="Search images">
+                  <button type="button" onClick={() => void searchImages()} disabled={isImageSearching || !inputValue.trim()} className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:text-[#10a37f] hover:bg-slate-100 dark:hover:bg-white/5 transition disabled:opacity-40" aria-label="Search images">
                     {isImageSearching ? <RefreshCw className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
                   </button>
-                  <button type="button" onClick={() => toast.info('Microphone voice input ready.')} className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:text-[#4285F4] hover:bg-slate-100 dark:hover:bg-white/5 transition" aria-label="Voice input">
+                  <button type="button" onClick={() => toast.info('Microphone voice input ready.')} className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:text-[#10a37f] hover:bg-slate-100 dark:hover:bg-white/5 transition" aria-label="Voice input">
                     <Mic className="h-5 w-5" />
                   </button>
                 </div>
@@ -704,7 +754,7 @@ export default function HannaChatIntegrated() {
                     <StopCircle className="h-5 w-5 text-red-500" />
                   </button>
                 ) : (
-                  <button type="submit" disabled={!inputValue.trim() && !attachments.length} className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-r from-[#4285F4] to-[#9B51E0] text-white shadow-md disabled:opacity-30 transition transform hover:scale-105" aria-label="Send">
+                  <button type="submit" disabled={!inputValue.trim() && !attachments.length} className="grid h-9 w-9 place-items-center rounded-full bg-[#10a37f] text-white shadow-sm hover:bg-[#0e906f] disabled:opacity-30 transition transform hover:scale-105" aria-label="Send">
                     <Send className="h-4 w-4" />
                   </button>
                 )}
@@ -718,14 +768,14 @@ export default function HannaChatIntegrated() {
       <aside className={`${isSourceDrawerOpen ? 'translate-x-0' : 'translate-x-full'} fixed inset-y-0 right-0 z-50 flex w-[min(25rem,100vw)] flex-col border-l border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#1e1f20] transition-transform duration-300 lg:relative lg:z-20`}>
         <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 px-5 py-4">
           <div className="flex items-center gap-2">
-            <Library className="h-4 w-4 text-[#4285F4]" />
+            <Library className="h-4 w-4 text-[#10a37f]" />
             <span className="text-sm font-semibold">Sources & References</span>
           </div>
           <button onClick={() => setIsSourceDrawerOpen(false)} className="rounded-full p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-4 w-4" /></button>
         </div>
-        {selectedSource ? <div className="border-b border-slate-200/80 p-4 dark:border-white/10"><button type="button" onClick={() => setSelectedSource(null)} className="mb-3 text-[10px] font-semibold text-[#4285F4]">← All sources</button><p className="text-sm font-semibold leading-snug">{selectedSource.title}</p><p className="mt-1 text-[10px] font-medium text-[#4285F4]">{domain(selectedSource.url)}</p>{selectedSource.citedText && <blockquote className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600 dark:bg-white/5 dark:text-slate-300">“{selectedSource.citedText}”</blockquote>}<a href={selectedSource.url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#4285F4]">Open source <ExternalLink className="h-3.5 w-3.5" /></a></div> : <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        {selectedSource ? <div className="border-b border-slate-200/80 p-4 dark:border-white/10"><button type="button" onClick={() => setSelectedSource(null)} className="mb-3 text-[10px] font-semibold text-[#10a37f]">← All sources</button><p className="text-sm font-semibold leading-snug">{selectedSource.title}</p><p className="mt-1 text-[10px] font-medium text-[#10a37f]">{domain(selectedSource.url)}</p>{selectedSource.citedText && <blockquote className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600 dark:bg-white/5 dark:text-slate-300">“{selectedSource.citedText}”</blockquote>}<a href={selectedSource.url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#10a37f]">Open source <ExternalLink className="h-3.5 w-3.5" /></a></div> : <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {sources.length ? sources.map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} index={index} onOpen={openSource} />) : <div className="py-8 text-center text-xs text-slate-400">No external sources used in this answer.</div>}
-          {images.length > 0 && <div className="rounded-2xl border border-slate-200/80 p-3 dark:border-white/10"><div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#4285F4]"><ImageIcon className="h-4 w-4" />Visual references</div><GeminiMediaGrid images={images} onPreview={setSelectedImage} /></div>}
+          {images.length > 0 && <div className="rounded-2xl border border-slate-200/80 p-3 dark:border-white/10"><div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#10a37f]"><ImageIcon className="h-4 w-4" />Visual references</div><GeminiMediaGrid images={images} onPreview={setSelectedImage} /></div>}
           {latestHannaMessage && <div className="rounded-2xl border border-slate-200/80 p-3 dark:border-white/10"><p className="mb-2 text-xs font-semibold">Save latest answer</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={!!artifactFormat} onClick={() => void exportLatestArtifact('pdf')}><FileDown className="mr-1 h-3.5 w-3.5" />{artifactFormat === 'pdf' ? 'Saving…' : 'PDF'}</Button><Button type="button" variant="outline" size="sm" disabled={!!artifactFormat} onClick={() => void exportLatestArtifact('docx')}><FileDown className="mr-1 h-3.5 w-3.5" />DOCX</Button><Button type="button" variant="outline" size="sm" disabled={!!artifactFormat} onClick={() => void exportLatestArtifact('pptx')}><Layers3 className="mr-1 h-3.5 w-3.5" />Slides</Button></div><div className="mt-3 grid grid-cols-2 gap-2"><label className="text-[10px] text-slate-500">Template<select value={pptxTemplate} onChange={event => setPptxTemplate(event.target.value as HannaPptxTemplate)} className="mt-1 w-full rounded-lg border border-slate-200 bg-transparent p-1.5 text-[10px] dark:border-white/10"><option value="liverton">Liverton</option><option value="minimal">Minimal</option></select></label><label className="text-[10px] text-slate-500">Motion<select value={pptxAnimation} onChange={event => setPptxAnimation(event.target.value as HannaPptxAnimation)} className="mt-1 w-full rounded-lg border border-slate-200 bg-transparent p-1.5 text-[10px] dark:border-white/10"><option value="calm">Calm</option><option value="dynamic">Dynamic</option></select></label></div></div>}
         </div>}
       </aside>

@@ -8,14 +8,13 @@ interface GeminiSparkleProps {
 }
 
 /**
- * Official 4-pointed Gemini Sparkle component.
- * Features a continuous animated gradient loop (blue #4285F4 -> purple #9B51E0 -> pink #EA4335).
+ * Hanna assistant mark with a restrained neutral-and-green animated gradient.
  */
 export const GeminiSparkle: React.FC<GeminiSparkleProps> = ({
   size = 24,
   className = '',
   animating = true,
-  alt = 'Gemini',
+  alt = 'Hanna',
 }) => {
   const gradientId = React.useId();
 
@@ -35,31 +34,31 @@ export const GeminiSparkle: React.FC<GeminiSparkleProps> = ({
       >
         <defs>
           <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#4285F4">
+            <stop offset="0%" stopColor="#10a37f">
               {animating && (
                 <animate
                   attributeName="stop-color"
-                  values="#4285F4;#9B51E0;#EA4335;#4285F4"
+                  values="#10a37f;#374151;#a3a3a3;#10a37f"
                   dur="3s"
                   repeatCount="indefinite"
                 />
               )}
             </stop>
-            <stop offset="50%" stopColor="#9B51E0">
+            <stop offset="50%" stopColor="#374151">
               {animating && (
                 <animate
                   attributeName="stop-color"
-                  values="#9B51E0;#EA4335;#4285F4;#9B51E0"
+                  values="#374151;#a3a3a3;#10a37f;#374151"
                   dur="3s"
                   repeatCount="indefinite"
                 />
               )}
             </stop>
-            <stop offset="100%" stopColor="#EA4335">
+            <stop offset="100%" stopColor="#a3a3a3">
               {animating && (
                 <animate
                   attributeName="stop-color"
-                  values="#EA4335;#4285F4;#9B51E0;#EA4335"
+                  values="#a3a3a3;#10a37f;#374151;#a3a3a3"
                   dur="3s"
                   repeatCount="indefinite"
                 />

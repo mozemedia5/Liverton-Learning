@@ -38,7 +38,7 @@ const Announcements = lazy(() => import('@/pages/features/Announcements'));
 const DashboardBanners = lazy(() => import('@/pages/features/DashboardBanners'));
 const Chat = lazy(() => import('@/pages/features/Chat'));
 const LiveFund = lazy(() => import('@/pages/features/LiveFund'));
-const HannaAI = lazy(() => import('@/pages/features/HannaAI'));
+const HannaAI = lazy(() => import('@/pages/features/HannaChatIntegrated'));
 const CreateAnnouncement = lazy(() => import('@/pages/features/CreateAnnouncement'));
 const Tearn = lazy(() => import('@/pages/features/tearn/TearnDashboard'));
 const Payments = lazy(() => import('@/pages/features/Payments'));
