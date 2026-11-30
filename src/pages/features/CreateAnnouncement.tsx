@@ -71,7 +71,7 @@ export default function CreateAnnouncement() {
 
     if (userRole !== 'platform_admin') {
       toast.error('Only Platform Administrators can publish notifications.');
-      navigate('/announcements');
+      navigate('/updates');
       return;
     }
     
@@ -105,7 +105,7 @@ export default function CreateAnnouncement() {
       });
 
       toast.success('Notification created successfully!');
-      navigate('/announcements');
+      navigate('/updates');
     } catch (error) {
       console.error('Error creating notification:', error);
       toast.error('Failed to broadcast notification');

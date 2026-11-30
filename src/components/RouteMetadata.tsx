@@ -67,7 +67,7 @@ const PUBLIC_ROUTES: Record<string, RouteDefinition> = {
 const PRIVATE_PREFIXES = [
   '/student', '/teacher', '/parent', '/school-admin', '/admin', '/dashboard',
   '/chat', '/payments', '/profile', '/settings', '/calendar', '/events',
-  '/features', '/zoom-lessons', '/announcements', '/documents',
+  '/features', '/zoom-lessons', '/updates', '/documents',
 ];
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string) {

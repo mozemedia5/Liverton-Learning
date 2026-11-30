@@ -34,10 +34,10 @@ export const roleLabels: Record<UserRole, string> = {
 };
 
 export const dashboardRoutes: Record<UserRole, string> = {
-  student: '/student/dashboard',
-  teacher: '/teacher/dashboard',
-  school_admin: '/school-admin/dashboard',
-  parent: '/parent/dashboard',
+  student: '/dashboard',
+  teacher: '/dashboard',
+  school_admin: '/dashboard',
+  parent: '/dashboard',
   platform_admin: '/admin/dashboard',
 };
 

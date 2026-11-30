@@ -19,10 +19,10 @@ type NavItem = {
 function getHomePath(role: UserRole | null) {
   if (!role) return '/';
   if (role === 'platform_admin') return '/admin/dashboard';
-  if (role === 'school_admin') return '/school-admin/dashboard';
-  if (role === 'teacher') return '/teacher/dashboard';
+  if (role === 'school_admin') return '/dashboard';
+  if (role === 'teacher') return '/dashboard';
   // parent currently shares student dashboard in this app
-  return '/student/dashboard';
+  return '/dashboard';
 }
 
 export function BottomNav({ userRole }: BottomNavProps) {

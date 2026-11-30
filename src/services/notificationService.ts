@@ -352,7 +352,7 @@ export function showAnnouncementNotification(
     data: {
       type: 'announcement',
       announcementId,
-      redirectUrl: '/announcements',
+      redirectUrl: '/updates',
     },
   });
 }

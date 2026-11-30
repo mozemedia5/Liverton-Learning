@@ -185,7 +185,7 @@ export default function Events() {
             </div>
             <div className="flex items-center gap-2">
               <button
-                onClick={() => navigate('/announcements')}
+                onClick={() => navigate('/updates')}
                 className="w-10 h-10 rounded-full bg-white/5 hover:bg-white/15 backdrop-blur flex items-center justify-center transition-colors border border-white/5"
                 title="Notifications"
               >

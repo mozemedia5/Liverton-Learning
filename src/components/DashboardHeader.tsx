@@ -70,7 +70,7 @@ export function DashboardHeader({ subtitle }: DashboardHeaderProps) {
           title: String(notification.title || 'Liverton Learning'),
           message: String(notification.message || 'You have a new notification.'),
           tag: `notification-${notification.id}`,
-          data: { redirectUrl: notification.redirectUrl || '/announcements' },
+          data: { redirectUrl: notification.redirectUrl || '/updates' },
         });
       }
     );
@@ -101,7 +101,7 @@ export function DashboardHeader({ subtitle }: DashboardHeaderProps) {
         </button>
 
         <button
-          onClick={() => { void requestNotificationPermission().then(() => registerPushToken()); navigate('/announcements'); }}
+          onClick={() => { void requestNotificationPermission().then(() => registerPushToken()); navigate('/updates'); }}
           className="relative w-10 h-10 flex items-center justify-center rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white shadow-sm transition-colors"
           title="Notifications"
         >

@@ -13,34 +13,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import {
-  X,
-  Award,
-  Home,
-  BookOpen,
-  MessageSquare,
-  CreditCard,
-  User,
-  Settings,
-  LogOut,
-  FileText,
-  Calculator,
-  Sparkles,
-  BarChart3,
-  ChevronRight,
-  Plus,
-  Info,
-  HelpCircle,
-  Shield,
-  Users,
-  GraduationCap,
-  Calendar,
-  Bell,
-  Activity,
-  Image as ImageIcon,
-  Share2,
-  Video,
-  ClipboardList,
-  Store,
+  X, Home, MessageSquare, CreditCard, User, Settings, LogOut, Sparkles,
+  Info, HelpCircle, Shield, Users, Bell, Share2, BarChart3,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -64,7 +38,6 @@ export default function SideNavbar() {
   const { userRole, logout, userData } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [showDocumentsSubmenu, setShowDocumentsSubmenu] = useState(false);
   const [showShareApp, setShowShareApp] = useState(false);
 
   /**
@@ -95,13 +68,13 @@ export default function SideNavbar() {
   const getDashboardPath = () => {
     switch (userRole) {
       case 'student':
-        return '/student/dashboard';
+        return '/dashboard';
       case 'parent':
-        return '/parent/dashboard';
+        return '/dashboard';
       case 'teacher':
-        return '/teacher/dashboard';
+        return '/dashboard';
       case 'school_admin':
-        return '/school-admin/dashboard';
+        return '/dashboard';
       case 'platform_admin':
         return '/admin/dashboard';
       default:
@@ -115,52 +88,16 @@ export default function SideNavbar() {
    */
   const navItems = [
     { label: 'Dashboard', path: getDashboardPath(), icon: Home },
-    
-    // Student & Parent shared routes
-    { label: 'Modules', path: '/student/courses', icon: BookOpen, roles: ['student', 'parent'] },
-    { label: 'My Modules', path: '/student/courses?view=mine', icon: BookOpen, roles: ['student', 'parent'] },
-    { label: 'Upcoming Live Lessons', path: '/student/upcoming-lessons', icon: Video, roles: ['student', 'parent'] },
-    { label: 'Quizzes', path: '/student/quizzes', icon: FileText, roles: ['student', 'parent'] },
-    
-    // Parent-specific routes
-    { label: 'My Children', path: '/parent/students', icon: Users, roles: ['parent'] },
-    { label: 'Performance', path: '/parent/performance', icon: BarChart3, roles: ['parent'] },
-    { label: 'Organization fees', path: '/parent/fees', icon: CreditCard, roles: ['parent'] },
-    
-    // Teacher-specific routes
-    { label: 'My Courses', path: '/teacher/courses', icon: BookOpen, roles: ['teacher'] },
-    { label: 'My Quiz', path: '/teacher/my-quiz', icon: HelpCircle, roles: ['teacher'] },
-    { label: 'Students', path: '/teacher/students', icon: Users, roles: ['teacher'] },
-    { label: 'Earnings', path: '/payments', icon: CreditCard, roles: ['teacher'] },
-
-    // Organization-specific routes
-    { label: 'Students', path: '/school-admin/students', icon: Users, roles: ['school_admin'] },
-    { label: 'Educators', path: '/school-admin/teachers', icon: GraduationCap, roles: ['school_admin'] },
-    { label: 'Attendance', path: '/school-admin/attendance', icon: Calendar, roles: ['school_admin'] },
-    { label: 'Fees', path: '/school-admin/fees', icon: CreditCard, roles: ['school_admin'] },
-
-    // Platform Admin-specific routes
-    { label: 'Users', path: '/admin/users', icon: Users, roles: ['platform_admin'] },
-    { label: 'Analytics', path: '/admin/analytics', icon: BarChart3, roles: ['platform_admin'] },
-    { label: 'Moderation', path: '/admin/moderation', icon: Shield, roles: ['platform_admin'] },
-    { label: 'Monitoring', path: '/admin/monitoring', icon: Activity, roles: ['platform_admin'] },
-    { label: 'Payments', path: '/admin/payments', icon: CreditCard, roles: ['platform_admin'] },
-    { label: 'Dashboard Banners', path: '/admin/dashboard-banners', icon: ImageIcon, roles: ['platform_admin'] },
-    { label: 'Liv Teams Promotions', path: '/admin/liv-teams-promotions', icon: ClipboardList, roles: ['platform_admin'] },
-    { label: 'LivMart Review', path: '/admin/livmart-moderation', icon: Store, roles: ['platform_admin'] },
-
-    // Shared routes for all authenticated users
-    { label: 'Work Hub', path: '/features/tearn', icon: Award },
-    { label: 'Calendar', path: '/calendar', icon: Calendar },
     { label: 'Liv Teams', path: '/features/liv-teams', icon: Users },
-    { label: 'Announcements', path: '/announcements', icon: Bell },
+    { label: 'LivFund', path: '/features/liv-fund', icon: CreditCard },
+    { label: 'Updates', path: '/updates', icon: Bell },
     { label: 'Chat', path: '/chat', icon: MessageSquare },
     { label: 'Hanna AI', path: '/features/hanna-ai', icon: Sparkles },
     { label: 'Profile', path: '/profile', icon: User },
     { label: 'Settings', path: '/settings', icon: Settings },
-    { label: 'Documents', path: '/dashboard/documents', icon: FileText, hasSubmenu: true },
-    { label: 'Calculator', path: '/features/calculator', icon: Calculator },
-    { label: 'Analytics', path: '/features/analytics', icon: BarChart3, roles: ['student', 'teacher', 'school_admin', 'parent'] },
+    { label: 'Users', path: '/admin/users', icon: Users, roles: ['platform_admin'] },
+    { label: 'Analytics', path: '/admin/analytics', icon: BarChart3, roles: ['platform_admin'] },
+    { label: 'Moderation', path: '/admin/moderation', icon: Shield, roles: ['platform_admin'] },
   ];
 
   /**
@@ -179,7 +116,6 @@ export default function SideNavbar() {
   const handleNavigate = (path: string) => {
     navigate(path);
     setIsOpen(false);
-    setShowDocumentsSubmenu(false);
   };
 
   return (
@@ -273,18 +209,13 @@ export default function SideNavbar() {
           {filteredNavItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
-            const isDocuments = item.label === 'Documents';
             const isHannaAI = item.label === 'Hanna AI';
 
             return (
               <div key={item.path} className="space-y-1">
                 <button
                   onClick={() => {
-                    if (isDocuments) {
-                      setShowDocumentsSubmenu(!showDocumentsSubmenu);
-                    } else {
-                      handleNavigate(item.path);
-                    }
+                    handleNavigate(item.path);
                   }}
                   className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-200 ${
                     active
@@ -310,34 +241,10 @@ export default function SideNavbar() {
                     </div>
                     <span className="text-sm font-medium">{item.label}</span>
                   </div>
-                  {isDocuments && (
-                    <ChevronRight
-                      className={`w-4 h-4 transition-transform duration-200 ${
-                        showDocumentsSubmenu ? 'rotate-90' : ''
-                      } ${active ? 'text-white dark:text-black' : 'text-gray-400'}`}
-                    />
-                  )}
+
                 </button>
 
-                {/* Documents Submenu */}
-                {isDocuments && showDocumentsSubmenu && (
-                  <div className="ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1 mt-1">
-                    <button
-                      onClick={() => handleNavigate('/dashboard/documents')}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/60 transition-all duration-200"
-                    >
-                      <FileText className="w-4 h-4" />
-                      <span>My Documents</span>
-                    </button>
-                    <button
-                      onClick={() => handleNavigate('/dashboard/documents')}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-all duration-200"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>New Document</span>
-                    </button>
-                  </div>
-                )}
+
               </div>
             );
           })}

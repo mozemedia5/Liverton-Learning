@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
-  BarChart3, BookOpen, CalendarDays, ChevronLeft, ChevronRight,
-  FileText, GraduationCap, HeartHandshake, Home, LayoutGrid, LogOut, MessageCircle, Moon, Plus, Settings,
-  ShieldCheck, ShoppingBag, Sparkles, Sun, Users, Video, WalletCards, Briefcase,
+  BarChart3, ChevronLeft, ChevronRight, HeartHandshake, Home, LogOut,
+  MessageCircle, Moon, Settings, ShieldCheck, Sparkles, Sun, Users,
+  UserRound,
 } from 'lucide-react';
 import type { UserRole } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,11 +22,11 @@ interface DesktopNavbarProps {
 type NavItem = { label: string; path: string; icon: React.ElementType; badge?: string };
 
 const homeFor = (role: UserRole | null) => {
-  if (role === 'teacher') return '/teacher/dashboard';
-  if (role === 'parent') return '/parent/dashboard';
-  if (role === 'school_admin') return '/school-admin/dashboard';
+  if (role === 'teacher') return '/dashboard';
+  if (role === 'parent') return '/dashboard';
+  if (role === 'school_admin') return '/dashboard';
   if (role === 'platform_admin') return '/admin/dashboard';
-  return '/student/dashboard';
+  return '/dashboard';
 };
 
 const roleCopy = (role: UserRole | null) => {
@@ -50,28 +50,20 @@ export function DesktopNavbar({ userRole, isCollapsed, setIsCollapsed }: Desktop
 
   const sections = useMemo(() => {
     const home: NavItem = { label: 'Overview', path: homeFor(userRole), icon: Home };
-    if (userRole === 'teacher') return {
-      primary: [home, { label: 'My modules', path: '/teacher/courses', icon: BookOpen }, { label: 'Educators Workhub', path: '/features/tearn', icon: Briefcase }],
-      tools: [{ label: 'Create module', path: '/features/tearn', icon: Plus }, { label: 'Assessments', path: '/teacher/quizzes', icon: GraduationCap }, { label: 'Liv Teams', path: '/features/liv-teams', icon: Video }, { label: 'Insights', path: '/features/analytics', icon: BarChart3 }, { label: 'Earnings', path: '/payments', icon: WalletCards }, { label: 'Chat', path: '/chat', icon: MessageCircle, badge: unreadChats > 0 ? String(unreadChats) : undefined }, { label: 'Hanna AI', path: '/features/hanna-ai', icon: Sparkles }, { label: 'Announcements', path: '/announcements', icon: MessageCircle, badge: unreadNotifications > 0 ? String(unreadNotifications) : undefined }, { label: 'More', path: '/more', icon: LayoutGrid }],
-    };
-    if (userRole === 'parent') return {
-      primary: [home, { label: 'My children', path: '/parent/students', icon: Users }, { label: 'Progress', path: '/parent/performance', icon: BarChart3 }],
-      tools: [{ label: 'Courses', path: '/parent/courses', icon: BookOpen }, { label: 'Organization fees', path: '/parent/fees', icon: WalletCards }, { label: 'Liv Teams', path: '/features/liv-teams', icon: Users }, { label: 'Liv Fund', path: '/features/liv-fund', icon: HeartHandshake }, { label: 'Liv Mart', path: '/features/liv-mart', icon: ShoppingBag }, { label: 'Calendar', path: '/calendar', icon: CalendarDays }, { label: 'Chat', path: '/chat', icon: MessageCircle, badge: unreadChats > 0 ? String(unreadChats) : undefined }, { label: 'Hanna AI', path: '/features/hanna-ai', icon: Sparkles }, { label: 'More', path: '/more', icon: LayoutGrid }],
-    };
-    if (userRole === 'platform_admin') return {
-      primary: [home, { label: 'Users', path: '/admin/users', icon: Users }, { label: 'Reports', path: '/admin/analytics', icon: BarChart3 }],
-      tools: [{ label: 'Liv Teams', path: '/features/liv-teams', icon: Users }, { label: 'Liv Fund', path: '/features/liv-fund', icon: HeartHandshake }, { label: 'Liv Mart', path: '/features/liv-mart', icon: ShoppingBag }, { label: 'Chat', path: '/chat', icon: MessageCircle, badge: unreadChats > 0 ? String(unreadChats) : undefined }, { label: 'Hanna AI', path: '/features/hanna-ai', icon: Sparkles }, { label: 'Announcements', path: '/announcements', icon: MessageCircle, badge: unreadNotifications > 0 ? String(unreadNotifications) : undefined }, { label: 'More', path: '/more', icon: LayoutGrid }],
-    };
-    if (userRole === 'school_admin') return {
-      primary: [home, { label: 'People', path: '/school-admin/students', icon: Users }, { label: 'Educators', path: '/school-admin/teachers', icon: GraduationCap }],
-      tools: [{ label: 'Projects', path: '/features/liv-teams', icon: LayoutGrid }, { label: 'Liv Fund', path: '/features/liv-fund', icon: HeartHandshake }, { label: 'Reports', path: '/admin/analytics', icon: BarChart3 }, { label: 'Marketplace', path: '/features/liv-mart', icon: ShoppingBag }, { label: 'Calendar', path: '/calendar', icon: CalendarDays }, { label: 'Chat', path: '/chat', icon: MessageCircle, badge: unreadChats > 0 ? String(unreadChats) : undefined }, { label: 'Hanna AI', path: '/features/hanna-ai', icon: Sparkles }, { label: 'Announcements', path: '/announcements', icon: MessageCircle, badge: unreadNotifications > 0 ? String(unreadNotifications) : undefined }, { label: 'More', path: '/more', icon: LayoutGrid }],
-    };
-    return {
-      primary: [home, { label: 'Learn', path: '/student/courses', icon: BookOpen }, { label: 'Progress', path: '/student/quizzes', icon: BarChart3 }],
-      tools: [{ label: 'Liv Teams', path: '/features/liv-teams', icon: Users }, { label: 'Shorts', path: '/features/tearn/shorts', icon: Sparkles }, { label: 'Calendar', path: '/calendar', icon: CalendarDays }, { label: 'Documents', path: '/dashboard/documents', icon: FileText }, { label: 'Hanna AI', path: '/features/hanna-ai', icon: Sparkles }, { label: 'Chat', path: '/chat', icon: MessageCircle, badge: unreadChats > 0 ? String(unreadChats) : undefined }, { label: 'Announcements', path: '/announcements', icon: MessageCircle, badge: unreadNotifications > 0 ? String(unreadNotifications) : undefined }, { label: 'More', path: '/more', icon: LayoutGrid }],
-    };
+    const primary: NavItem[] = [home, { label: 'Liv Teams', path: '/features/liv-teams', icon: Users }];
+    const tools: NavItem[] = [
+      { label: 'LivFund', path: '/features/liv-fund', icon: HeartHandshake },
+      { label: 'Chat', path: '/chat', icon: MessageCircle, badge: unreadChats > 0 ? String(unreadChats) : undefined },
+      { label: 'Hanna AI', path: '/features/hanna-ai', icon: Sparkles },
+      { label: 'Updates', path: '/updates', icon: MessageCircle, badge: unreadNotifications > 0 ? String(unreadNotifications) : undefined },
+      { label: 'Profile', path: '/profile', icon: UserRound },
+    ];
+    if (userRole === 'platform_admin') {
+      primary.push({ label: 'Users', path: '/admin/users', icon: Users });
+      tools.push({ label: 'Admin analytics', path: '/admin/analytics', icon: BarChart3 });
+    }
+    return { primary, tools };
   }, [userRole, unreadChats, unreadNotifications]);
-
   const isActive = (path: string) => location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
   const go = (item: NavItem) => navigate(item.path);
   const handleLogout = async () => {

@@ -25,7 +25,7 @@ export default function ActivitySummaryCard() {
           <span><strong>{unreadChats || 'No new'} Chat {unreadChats === 1 ? 'message' : 'messages'}</strong><small>Open your conversation inbox</small></span>
           <ChevronRight size={16} />
         </button>
-        <button className="liv-list-row" onClick={() => navigate('/announcements')}>
+        <button className="liv-list-row" onClick={() => navigate('/updates')}>
           <span className="liv-row-icon"><Bell size={17} /></span>
           <span><strong>{unreadNotifications || 'No new'} announcement{unreadNotifications === 1 ? '' : 's'}</strong><small>Review updates, reminders, and approvals</small></span>
           <ChevronRight size={16} />

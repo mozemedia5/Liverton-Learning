@@ -20,7 +20,7 @@ const NAV_ITEMS = [
   { key: 'courses', label: 'Courses', icon: BookOpen },
   { key: 'documents', label: 'Documents', icon: FileText },
   { key: 'chat', label: 'Chat', icon: MessageSquare },
-  { key: 'announcements', label: 'Announcements', icon: Bell },
+  { key: 'announcements', label: 'Updates', icon: Bell },
   { key: 'hanna', label: 'Hanna', icon: Bot },
 ] as const;
 
@@ -29,10 +29,10 @@ const NAV_ITEMS = [
  * Ensures users are directed to their appropriate dashboard
  */
 function computeHomePath(role?: string | null) {
-  if (role === 'teacher') return '/teacher/dashboard';
-  if (role === 'school_admin') return '/school-admin/dashboard';
+  if (role === 'teacher') return '/dashboard';
+  if (role === 'school_admin') return '/dashboard';
   if (role === 'platform_admin') return '/admin/dashboard';
-  return '/student/dashboard';
+  return '/dashboard';
 }
 
 /**
@@ -78,7 +78,7 @@ export function DashboardShell(props: {
       courses: computeCoursesPath(props.userRole),
       documents: '/dashboard/documents',
       chat: '/chat',
-      announcements: '/announcements',
+      announcements: '/updates',
     };
   }, [props.userRole]);
 
@@ -89,7 +89,7 @@ export function DashboardShell(props: {
     const p = location.pathname;
     if (p.startsWith('/dashboard/documents')) return 'documents';
     if (p.startsWith('/chat')) return 'chat';
-    if (p.startsWith('/announcements')) return 'announcements';
+    if (p.startsWith('/updates')) return 'announcements';
     if (p.includes('/courses')) return 'courses';
     if (p.includes('/dashboard')) return 'home';
     return 'home';

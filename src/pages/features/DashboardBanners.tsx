@@ -109,16 +109,9 @@ interface FormState {
 
 const inAppRoutes = [
   { value: '/features/hanna-ai', label: '🤖 Hanna AI' },
-  { value: '/student/courses', label: '📚 Student Courses' },
-  { value: '/student/quizzes', label: '📝 Student Quizzes' },
-  { value: '/student/zoom-lessons', label: '🎥 Live Lessons' },
-  { value: '/teacher/courses', label: '👩‍🏫 Teacher Courses' },
-  { value: '/teacher/my-quiz', label: '✏️ Teacher Quizzes' },
-  { value: '/calendar', label: '📅 Calendar' },
-  { value: '/announcements', label: '📢 Announcements' },
+  { value: '/updates', label: '📢 Updates' },
   { value: '/chat', label: '💬 Chat' },
   { value: '/profile', label: '👤 Profile' },
-  { value: '/features/calculator', label: '🧮 Calculator' },
   { value: '/features/analytics', label: '📊 Analytics' },
 ];
 

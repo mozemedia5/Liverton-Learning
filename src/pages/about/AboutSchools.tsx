@@ -44,7 +44,7 @@ export default function AboutSchools() {
     },
     {
       icon: <Bell className="w-6 h-6" />,
-      title: 'Announcements',
+      title: 'Updates',
       description: 'Share announcements with learners, families, teams, and partners',
     },
   ];

@@ -5,17 +5,17 @@ import { Compass, Home, LayoutDashboard } from 'lucide-react';
 import { SEO } from '@/components/SEO';
 
 const dashboardRoutes: Record<string, string> = {
-  student: '/student/dashboard',
-  teacher: '/teacher/dashboard',
-  school_admin: '/school-admin/dashboard',
-  parent: '/parent/dashboard',
+  student: '/dashboard',
+  teacher: '/dashboard',
+  school_admin: '/dashboard',
+  parent: '/dashboard',
   platform_admin: '/admin/dashboard',
 };
 
 export default function NotFound() {
   const navigate = useNavigate();
   const { isAuthenticated, userRole } = useAuth();
-  const dashboardPath = (userRole && dashboardRoutes[userRole]) || '/student/dashboard';
+  const dashboardPath = (userRole && dashboardRoutes[userRole]) || '/dashboard';
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center px-4">

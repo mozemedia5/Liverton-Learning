@@ -39,7 +39,7 @@ const roleContent: Record<Role, { label: string; title: string; body: string; st
   educator: {
     label: 'For educators',
     title: 'Teach with more room to make an impact.',
-    body: 'Create rich modules, bring collaborators in, and give every learner a clearer path forward.',
+    body: 'Bring collaborators together, share resources, and help every project move forward.',
     stat: '4.9/5',
     statLabel: 'creator satisfaction score',
   },
@@ -153,7 +153,7 @@ export default function LandingPage() {
         <section className="section-shell why-section" id="why-liverton">
           <div className="section-heading"><div><span className="section-kicker">A clearer way forward</span><h2>Everything you need<br /><em>to keep going.</em></h2></div><p>From your first lesson to your boldest project, Liverton keeps the right people, tools, and opportunities close at hand.</p></div>
           <div className="feature-grid">
-            <article className="feature-card feature-card-lime"><div className="feature-icon"><Compass size={21} /></div><span className="feature-index">01</span><h3>Find your path</h3><p>Discover focused modules and learning spaces that feel personal, practical, and worth returning to.</p><button onClick={() => go('/student/courses')}>Explore learning <ArrowRight size={16} /></button></article>
+            <article className="feature-card feature-card-lime"><div className="feature-icon"><Compass size={21} /></div><span className="feature-index">01</span><h3>Find your path</h3><p>Find collaborative spaces and practical tools that help turn ideas into progress.</p><button onClick={() => go('/features/liv-teams')}>Explore learning <ArrowRight size={16} /></button></article>
             <article className="feature-card feature-card-lilac"><div className="feature-icon"><Users size={21} /></div><span className="feature-index">02</span><h3>Move as a team</h3><p>Bring learners, educators, and collaborators into the same rhythm with Liv Teams.</p><button onClick={() => go('/features/liv-teams')}>Meet your team <ArrowRight size={16} /></button></article>
           </div>
         </section>
@@ -164,7 +164,7 @@ export default function LandingPage() {
         </section>
 
         <section className="section-shell ecosystem-section" id="ecosystem">
-          <div className="section-heading"><div><span className="section-kicker">The Liverton ecosystem</span><h2>More than modules.<br /><em>A whole world of momentum.</em></h2></div><p>One identity, many ways to learn, build, share, and grow. Your work travels with you.</p></div>
+          <div className="section-heading"><div><span className="section-kicker">The Liverton ecosystem</span><h2>More than one tool.<br /><em>A whole world of momentum.</em></h2></div><p>One identity, many ways to learn, build, share, and grow. Your work travels with you.</p></div>
           <div className="ecosystem-grid"><button className="ecosystem-card ecosystem-teams" onClick={() => go('/features/liv-teams')}><div className="ecosystem-card-top"><MessageCircle size={20} /><span>01</span></div><span className="feature-index">COLLABORATE</span><h3>Liv Teams</h3><p>Chat, plan projects, schedule sessions, and keep the whole team moving together.</p><span className="card-link">Open Liv Teams <ArrowRight size={16} /></span><img src={imageSources[2]} alt="Students collaborating in a modern learning space" /></button><button className="ecosystem-card ecosystem-ai" onClick={() => go('/features/hanna-ai')}><div className="ecosystem-card-top"><AskHannaIcon size={24} /><span>02</span></div><span className="feature-index">THINK WITH YOU</span><h3>Hanna AI</h3><p>A thoughtful AI partner for learning, project management, planning, writing, and Liv Teams collaboration.</p><span className="card-link">Meet Hanna <ArrowRight size={16} /></span><div className="hanna-chat"><AskHannaIcon size={30} /><div><strong>Ask Hanna anything</strong><small>Try: "Help me plan my team project"</small></div><ArrowRight size={15} /></div></button></div>
         </section>
 

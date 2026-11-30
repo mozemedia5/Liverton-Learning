@@ -41,10 +41,10 @@ export default function VerifyEmail() {
           // Redirect to appropriate dashboard
           setTimeout(() => {
             const dashboardRoutes: Record<string, string> = {
-              student: '/student/dashboard',
-              teacher: '/teacher/dashboard',
-              school_admin: '/school-admin/dashboard',
-              parent: '/student/dashboard',
+              student: '/dashboard',
+              teacher: '/dashboard',
+              school_admin: '/dashboard',
+              parent: '/dashboard',
               platform_admin: '/admin/dashboard',
             };
             navigate(dashboardRoutes[role] || '/');
@@ -74,10 +74,10 @@ export default function VerifyEmail() {
           toast.success('🎉 Email verified successfully! Redirecting...');
           setTimeout(() => {
             const dashboardRoutes: Record<string, string> = {
-              student: '/student/dashboard',
-              teacher: '/teacher/dashboard',
-              school_admin: '/school-admin/dashboard',
-              parent: '/student/dashboard',
+              student: '/dashboard',
+              teacher: '/dashboard',
+              school_admin: '/dashboard',
+              parent: '/dashboard',
               platform_admin: '/admin/dashboard',
             };
             navigate(dashboardRoutes[role] || '/');

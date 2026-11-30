@@ -444,7 +444,7 @@ export default function PlatformAdminDashboard() {
 
           <Card 
             className="hover:shadow-md transition-shadow cursor-pointer border-orange-200 dark:border-orange-900 bg-orange-50/50 dark:bg-orange-900/10"
-            onClick={() => navigate('/announcements')}
+            onClick={() => navigate('/updates')}
           >
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
@@ -589,7 +589,7 @@ export default function PlatformAdminDashboard() {
               <Button 
                 size="sm" 
                 variant="outline"
-                onClick={() => navigate('/announcements/create')}
+                onClick={() => navigate('/updates/create')}
               >
                 <Plus className="w-4 h-4 mr-1" />
                 New
@@ -608,7 +608,7 @@ export default function PlatformAdminDashboard() {
                 <Button 
                   variant="ghost" 
                   className="w-full text-sm justify-between"
-                  onClick={() => navigate('/announcements')}
+                  onClick={() => navigate('/updates')}
                 >
                   View all notifications
                   <ArrowRight className="w-4 h-4" />

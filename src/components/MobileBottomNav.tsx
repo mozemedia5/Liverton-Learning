@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, BookOpen, MessageSquare, Briefcase, MoreHorizontal, FileText, Calendar, Bell, Settings, X, Users, HeartHandshake, ShoppingBag, UserRound, LogOut, BarChart3, ClipboardList, Moon, Sun, Sparkles } from 'lucide-react';
+import { Home, MessageSquare, MoreHorizontal, Bell, Settings, X, Users, HeartHandshake, UserRound, LogOut, Moon, Sun, Sparkles } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
@@ -11,54 +11,22 @@ import { useUnreadNotificationsCount } from '@/hooks/useUnreadNotifications';
 type NavItem = { name: string; path: string; icon: React.ElementType; primary?: boolean; onClick?: () => void };
 type Role = 'student' | 'teacher' | 'parent' | 'school_admin' | 'platform_admin';
 
-const homeFor = (role: Role) => ({
-  student: '/student/dashboard',
-  teacher: '/teacher/dashboard',
-  parent: '/parent/dashboard',
-  school_admin: '/school-admin/dashboard',
-  platform_admin: '/admin/dashboard'
-}[role]);
-
-const roleNavigation = (role: Role, openMore: () => void): { main: NavItem[]; secondary: NavItem[] } => {
-  const common: NavItem[] = [
-    { name: 'Chat', path: '/chat', icon: MessageSquare },
-    { name: 'Calendar', path: '/calendar', icon: Calendar },
-    { name: 'Announcements', path: '/announcements', icon: Bell },
-    { name: 'Documents', path: '/dashboard/documents', icon: FileText },
+const roleNavigation = (_role: Role, openMore: () => void): { main: NavItem[]; secondary: NavItem[] } => {
+  const main: NavItem[] = [
+    { name: 'Home', path: '/dashboard', icon: Home },
+    { name: 'Teams', path: '/features/liv-teams', icon: Users },
+    { name: 'Chat', path: '/chat', icon: MessageSquare, primary: true },
+    { name: 'More', path: '#more', icon: MoreHorizontal, onClick: openMore },
+  ];
+  const secondary: NavItem[] = [
+    { name: 'LivFund', path: '/features/liv-fund', icon: HeartHandshake },
+    { name: 'Updates', path: '/updates', icon: Bell },
+    { name: 'Hanna AI', path: '/features/hanna-ai', icon: Sparkles },
     { name: 'Profile', path: '/profile', icon: UserRound },
     { name: 'Settings', path: '/settings', icon: Settings },
-    { name: 'Hanna AI', path: '/features/hanna-ai', icon: Sparkles }
   ];
-  const home: NavItem = { name: 'Home', path: homeFor(role), icon: Home };
-  const more: NavItem = { name: 'More', path: '#more', icon: MoreHorizontal, onClick: openMore };
-
-  if (role === 'teacher') {
-    return {
-      main: [home, { name: 'Modules', path: '/teacher/courses', icon: BookOpen }, { name: 'Chat', path: '/chat', icon: MessageSquare, primary: true } , { name: 'Teams', path: '/features/liv-teams', icon: Users }, more],
-      secondary: [{ name: 'Educators Workhub', path: '/features/tearn', icon: Briefcase }, { name: 'My modules', path: '/teacher/courses', icon: BookOpen }, { name: 'Liv Teams', path: '/features/liv-teams', icon: Users }, ...common]
-    };
-  }
-
-  if (role === 'parent') {
-    return {
-      main: [home, { name: 'Learners', path: '/parent/students', icon: Users }, { name: 'Chat', path: '/chat', icon: MessageSquare }, { name: 'Progress', path: '/parent/performance', icon: BarChart3 }, more],
-      secondary: [{ name: 'Learners', path: '/parent/students', icon: Users }, { name: 'Progress', path: '/parent/performance', icon: BarChart3 }, { name: 'My modules', path: '/parent/courses', icon: BookOpen }, { name: 'Liv Teams', path: '/features/liv-teams', icon: Users }, { name: 'Liv Fund', path: '/features/liv-fund', icon: HeartHandshake }, { name: 'Liv Mart', path: '/features/liv-mart', icon: ShoppingBag }, ...common.filter(item => item.name !== 'Chat')]
-    };
-  }
-
-  if (role === 'school_admin' || role === 'platform_admin') {
-    return {
-      main: [home, { name: 'Reports', path: '/features/analytics', icon: BarChart3 }, { name: 'People', path: role === 'school_admin' ? '/school-admin/teachers' : '/admin/users', icon: Users }, { name: 'Approvals', path: '/announcements', icon: ClipboardList }, more],
-      secondary: [{ name: 'Reports', path: '/features/analytics', icon: BarChart3 }, { name: 'People', path: role === 'school_admin' ? '/school-admin/teachers' : '/admin/users', icon: Users }, { name: 'Liv Teams', path: '/features/liv-teams', icon: Users }, { name: 'Liv Fund', path: '/features/liv-fund', icon: HeartHandshake }, { name: 'Liv Mart', path: '/features/liv-mart', icon: ShoppingBag }, ...common]
-    };
-  }
-
-  return {
-    main: [home, { name: 'Modules', path: '/student/courses', icon: BookOpen }, { name: 'Chat', path: '/chat', icon: MessageSquare }, more],
-    secondary: [{ name: 'My modules', path: '/student/courses', icon: BookOpen }, { name: 'Chat', path: '/chat', icon: MessageSquare }, { name: 'Liv Teams', path: '/features/liv-teams', icon: Users }, ...common.filter(item => item.name !== 'Chat')]
-  };
+  return { main, secondary };
 };
-
 export const MobileBottomNav: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -71,7 +39,7 @@ export const MobileBottomNav: React.FC = () => {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const navigation = useMemo(() => roleNavigation(role, () => setShowMore(true)), [role]);
-  const badgeFor = (path: string) => path === '/chat' ? unreadChats : path === '/announcements' ? unreadNotifications : 0;
+  const badgeFor = (path: string) => path === '/chat' ? unreadChats : path === '/updates' ? unreadNotifications : 0;
 
   const isActive = (path: string) => path !== '#more' && (location.pathname === path || location.pathname.startsWith(`${path}/`));
   const go = (path: string) => { setShowMore(false); navigate(path); };

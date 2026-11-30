@@ -12,20 +12,16 @@ import { getDashboardRoute } from '@/lib/authNavigation';
 
 // Pages
 const LandingPage = lazy(() => import('@/pages/LandingPage'));
+const UnifiedDashboard = lazy(() => import('@/pages/UnifiedDashboard'));
 const RoleSelection = lazy(() => import('@/pages/RoleSelection'));
 const Login = lazy(() => import('@/pages/Login'));
 const Register = lazy(() => import('@/pages/register/Register'));
 const VerifyEmail = lazy(() => import('@/pages/register/VerifyEmail'));
-const CourseView = lazy(() => import('@/pages/CourseView'));
 const PublicProfile = lazy(() => import('@/pages/PublicProfile'));
 const TermsOfService = lazy(() => import('@/pages/TermsOfService'));
 
 const VerifyStudentEmail = lazy(() => import('@/pages/register/VerifyStudentEmail'));
 // Dashboards
-const StudentDashboard = lazy(() => import('@/dashboards/StudentDashboard'));
-const TeacherDashboard = lazy(() => import('@/dashboards/TeacherDashboard'));
-const SchoolAdminDashboard = lazy(() => import('@/dashboards/SchoolAdminDashboard'));
-const ParentDashboard = lazy(() => import('@/pages/ParentDashboard'));
 const PlatformAdminDashboard = lazy(() => import('@/dashboards/PlatformAdminDashboard'));
 import AdminLayout from '@/components/AdminLayout';
 const UserManagement = lazy(() => import('@/pages/admin/UserManagement'));
@@ -34,36 +30,20 @@ const ContentModeration = lazy(() => import('@/pages/admin/ContentModeration'));
 const GlobalMonitoring = lazy(() => import('@/pages/admin/GlobalMonitoring'));
 const DashboardAnnouncementManagement = lazy(() => import('@/pages/admin/DashboardAnnouncementManagement'));
 const LivTeamsPromotionModeration = lazy(() => import('@/pages/admin/LivTeamsPromotionModeration'));
-const LivMartModeration = lazy(() => import('@/pages/admin/LivMartModeration'));
 
 // Parent Pages
-const ParentStudents = lazy(() => import('@/pages/ParentStudents'));
-const ParentPerformance = lazy(() => import('@/pages/ParentPerformance'));
-const ParentCourses = lazy(() => import('@/pages/ParentCourses'));
-const ParentFees = lazy(() => import('@/pages/ParentFees'));
-const ParentQuizzes = lazy(() => import('@/pages/ParentQuizzes'));
 
 // Feature Pages
-const Courses = lazy(() => import('@/pages/features/Courses'));
 const Announcements = lazy(() => import('@/pages/features/Announcements'));
-const CreateAnnouncement = lazy(() => import('@/pages/features/CreateAnnouncement'));
 const DashboardBanners = lazy(() => import('@/pages/features/DashboardBanners'));
 const Chat = lazy(() => import('@/pages/features/Chat'));
+const LiveFund = lazy(() => import('@/pages/features/LiveFund'));
+const HannaAI = lazy(() => import('@/pages/features/HannaAI'));
+const CreateAnnouncement = lazy(() => import('@/pages/features/CreateAnnouncement'));
+const Tearn = lazy(() => import('@/pages/features/tearn/TearnDashboard'));
 const Payments = lazy(() => import('@/pages/features/Payments'));
 const Profile = lazy(() => import('@/pages/features/Profile'));
 const Settings = lazy(() => import('@/pages/features/Settings'));
-const Quizzes = lazy(() => import('@/pages/features/Quizzes'));
-const CreateQuiz = lazy(() => import('@/pages/teacher/CreateQuiz'));
-const TeacherQuizzes = lazy(() => import('@/pages/teacher/TeacherQuizzes'));
-const MyQuiz = lazy(() => import('@/pages/teacher/MyQuiz'));
-const QuizAnalytics = lazy(() => import('@/pages/teacher/QuizAnalytics'));
-const TakeQuiz = lazy(() => import('@/pages/student/TakeQuiz'));
-const ModuleWorkspace = lazy(() => import('@/pages/student/ModuleWorkspace'));
-const UpcomingLiveLessons = lazy(() => import('@/pages/student/UpcomingLiveLessons'));
-const CreateCourse = lazy(() => import('@/pages/teacher/CreateCourse'));
-const TeacherCourses = lazy(() => import('@/pages/teacher/TeacherCourses'));
-const ViewCourse = lazy(() => import('@/pages/teacher/ViewCourse'));
-const EditCourse = lazy(() => import('@/pages/teacher/EditCourse'));
 
 // New Global Features
 const LivTeams = lazy(() => import('@/pages/features/liv-teams/LivTeams'));
@@ -71,13 +51,8 @@ const TeamWorkspace = lazy(() => import('@/pages/features/liv-teams/TeamWorkspac
 const TeamMeetingRoom = lazy(() => import('@/pages/features/liv-teams/TeamMeetingRoom'));
 const TeamInvitationPage = lazy(() => import('@/pages/features/liv-teams/TeamInvitationPage'));
 
-const TeacherZoomLessons = lazy(() => import('@/components/ZoomLessons/TeacherZoomLessons'));
-const StudentZoomLessons = lazy(() => import('@/components/ZoomLessons/StudentZoomLessons'));
-const ParentZoomLessons = lazy(() => import('@/components/ZoomLessons/ParentZoomLessons'));
 
 // TEARN Features
-const ShortUpload = lazy(() => import('@/pages/teacher/ShortUpload'));
-const ShortAnalytics = lazy(() => import('@/pages/teacher/ShortAnalytics'));
 
 // About Pages
 import About from '@/pages/about/About';
@@ -218,144 +193,12 @@ function AppRoutes() {
       <Route path="/privacy-policy" element={<PublicAccessibleRoute><PrivacyPolicy /></PublicAccessibleRoute>} />
       <Route path="/terms" element={<PublicAccessibleRoute><TermsOfService /></PublicAccessibleRoute>} />
 
-      {/* Student Routes - Protected, accessible only to students and parents */}
-      <Route path="/student/dashboard" element={
-        <ProtectedRoute allowedRoles={['student', 'parent']}>
-          <AuthenticatedLayout><StudentDashboard /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
-      <Route path="/student/courses" element={
-        <ProtectedRoute allowedRoles={['student', 'parent']}>
-          <AuthenticatedLayout><Courses /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
-      <Route path="/student/quizzes" element={
-      <ProtectedRoute allowedRoles={['student', 'parent']}>
-          <AuthenticatedLayout><Quizzes /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
-      <Route path="/student/quiz/:id" element={
-        <ProtectedRoute allowedRoles={['student']}>
-          <TakeQuiz />
-        </ProtectedRoute>
-      } />
-      <Route path="/student/courses/:courseId" element={
-        <ProtectedRoute allowedRoles={['student', 'parent']}>
-          <AuthenticatedLayout><ModuleWorkspace /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
-
-      <Route path="/student/zoom-lessons" element={<ProtectedRoute allowedRoles={['student', 'parent']}><AuthenticatedLayout><StudentZoomLessons /></AuthenticatedLayout></ProtectedRoute>} />
-      <Route path="/student/upcoming-lessons" element={<ProtectedRoute allowedRoles={['student', 'parent']}><AuthenticatedLayout><UpcomingLiveLessons /></AuthenticatedLayout></ProtectedRoute>} />
-
-      {/* Parent Routes - Protected, accessible only to parents */}
-      <Route path="/parent/dashboard" element={
-        <ProtectedRoute allowedRoles={['parent']}>
-          <ParentDashboard />
-        </ProtectedRoute>
-      } />
-      <Route path="/parent/students" element={
-        <ProtectedRoute allowedRoles={['parent']}>
-          <ParentStudents />
-        </ProtectedRoute>
-      } />
-      <Route path="/parent/performance" element={
-        <ProtectedRoute allowedRoles={['parent']}>
-          <ParentPerformance />
-        </ProtectedRoute>
-      } />
-      <Route path="/parent/courses" element={
-        <ProtectedRoute allowedRoles={['parent']}>
-          <ParentCourses />
-        </ProtectedRoute>
-      } />
-      <Route path="/parent/fees" element={
-      <ProtectedRoute allowedRoles={['parent']}>
-          <ParentFees />
-        </ProtectedRoute>
-      } />
-      <Route path="/parent/quizzes" element={
-        <ProtectedRoute allowedRoles={['parent']}>
-          <ParentQuizzes />
-        </ProtectedRoute>
-      } />
-
-      <Route path="/parent/zoom-lessons" element={
-        <ProtectedRoute allowedRoles={['parent']}>
-          <AuthenticatedLayout><ParentZoomLessons /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
-
-      {/* Teacher Routes - Protected, accessible only to teachers */}
-      <Route path="/teacher/dashboard" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <AuthenticatedLayout><TeacherDashboard /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
-      <Route path="/teacher/courses" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <TeacherCourses />
-        </ProtectedRoute>
-      } />
-      <Route path="/teacher/courses/create" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <CreateCourse />
-        </ProtectedRoute>
-      } />
-      <Route path="/teacher/courses/:courseId" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <ViewCourse />
-        </ProtectedRoute>
-      } />
-      <Route path="/teacher/courses/:courseId/edit" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <EditCourse />
-        </ProtectedRoute>
-      } />
-      <Route path="/teacher/quizzes/create" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <CreateQuiz />
-        </ProtectedRoute>
-      } />
-
-      <Route path="/teacher/quizzes" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <AuthenticatedLayout><TeacherQuizzes /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
-      <Route path="/teacher/quizzes/:quizId/analytics" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <AuthenticatedLayout><QuizAnalytics /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
-      <Route path="/teacher/my-quiz" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <MyQuiz />
-        </ProtectedRoute>
-      } />
-
-      <Route path="/teacher/zoom-lessons" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <AuthenticatedLayout><TeacherZoomLessons /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
-      <Route path="/teacher/shorts/upload" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <AuthenticatedLayout><ShortUpload /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
-      <Route path="/teacher/shorts/analytics" element={
-        <ProtectedRoute allowedRoles={['teacher']}>
-          <AuthenticatedLayout><ShortAnalytics /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
-
-      {/* School Admin Routes - Protected, accessible only to school admins */}
-      <Route path="/school-admin/dashboard" element={
-        <ProtectedRoute allowedRoles={['school_admin']}>
-          <AuthenticatedLayout><SchoolAdminDashboard /></AuthenticatedLayout>
-        </ProtectedRoute>
-      } />
+      {/* Unified account landing. Legacy role-specific destinations resolve here. */}
+      <Route path="/dashboard" element={<ProtectedRoute><AuthenticatedLayout><UnifiedDashboard /></AuthenticatedLayout></ProtectedRoute>} />
+      <Route path="/student/*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/teacher/*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/parent/*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/school-admin/*" element={<Navigate to="/dashboard" replace />} />
 
       {/* Platform Admin Routes - Protected, accessible only to platform admins */}
       <Route path="/admin/dashboard" element={
@@ -398,11 +241,6 @@ function AppRoutes() {
           <AdminLayout><LivTeamsPromotionModeration /></AdminLayout>
         </ProtectedRoute>
       } />
-      <Route path="/admin/livmart-moderation" element={
-        <ProtectedRoute allowedRoles={['platform_admin']}>
-          <AdminLayout><LivMartModeration /></AdminLayout>
-        </ProtectedRoute>
-      } />
 
       {/* Liv Teams invite links are public landing pages; workspaces require auth. */}
       <Route path="/features/liv-teams/invite/:inviteId" element={<PublicAccessibleRoute><TeamInvitationPage /></PublicAccessibleRoute>} />
@@ -411,16 +249,20 @@ function AppRoutes() {
       <Route path="/features/liv-teams/meeting/:teamId/:meetingId" element={<ProtectedRoute allowedRoles={['student', 'teacher', 'school_admin', 'parent', 'platform_admin']}><AuthenticatedLayout><TeamMeetingRoom /></AuthenticatedLayout></ProtectedRoute>} />
 
       {/* Shared Feature Routes - Protected, accessible to all authenticated users */}
-      <Route path="/announcements" element={
+      <Route path="/updates" element={
         <ProtectedRoute allowedRoles={['student', 'teacher', 'school_admin', 'parent', 'platform_admin']}>
           <AuthenticatedLayout><Announcements /></AuthenticatedLayout>
         </ProtectedRoute>
       } />
-      <Route path="/announcements/create" element={
+      <Route path="/updates/create" element={
         <ProtectedRoute allowedRoles={['platform_admin']}>
           <AuthenticatedLayout><CreateAnnouncement /></AuthenticatedLayout>
         </ProtectedRoute>
       } />
+      <Route path="/announcements/*" element={<Navigate to="/updates" replace />} />
+      <Route path="/features/liv-fund" element={<ProtectedRoute><AuthenticatedLayout><LiveFund /></AuthenticatedLayout></ProtectedRoute>} />
+      <Route path="/features/hanna-ai" element={<ProtectedRoute><AuthenticatedLayout><HannaAI /></AuthenticatedLayout></ProtectedRoute>} />
+      <Route path="/features/tearn" element={<ProtectedRoute><AuthenticatedLayout><Tearn /></AuthenticatedLayout></ProtectedRoute>} />
       <Route path="/chat" element={
         <ProtectedRoute allowedRoles={['student', 'teacher', 'school_admin', 'parent', 'platform_admin']}>
           <AuthenticatedLayout><Chat /></AuthenticatedLayout>
@@ -431,10 +273,6 @@ function AppRoutes() {
         <ProtectedRoute allowedRoles={['student', 'teacher', 'school_admin', 'parent', 'platform_admin']}>
           <AuthenticatedLayout><Chat /></AuthenticatedLayout>
         </ProtectedRoute>
-      } />
-      {/* Shareable course detail page (opens the exact course for any user, including guests/visitors) */}
-      <Route path="/courses/:courseId" element={
-        <AuthenticatedLayout><CourseView /></AuthenticatedLayout>
       } />
       {/* Shareable public profile page */}
       <Route path="/profile/:userId" element={
@@ -457,6 +295,18 @@ function AppRoutes() {
           <AuthenticatedLayout><Settings /></AuthenticatedLayout>
         </ProtectedRoute>
       } />
+
+      {/* Retired standalone tools redirect to the unified account; shared services remain available to retained features. */}
+      <Route path="/courses/*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/calendar/*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/dashboard/documents/*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/features/liv-mart/*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/admin/livmart-moderation" element={<Navigate to="/admin/dashboard" replace />} />
+      <Route path="/features/calculator/*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/student" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/teacher" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/parent" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/school-admin" element={<Navigate to="/dashboard" replace />} />
 
       {/* PWA Debug */}
       <Route path="/pwa-debug" element={<PWADebug />} />

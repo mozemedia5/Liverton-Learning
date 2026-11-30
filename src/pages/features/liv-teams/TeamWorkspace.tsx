@@ -619,7 +619,7 @@ export default function TeamWorkspace() {
     { value: 'projects', label: 'Projects', icon: <Trophy className="w-4 h-4" />, locked: !canParticipate },
     { value: 'calendar', label: 'Calendar', icon: <Calendar className="w-4 h-4" />, locked: !canParticipate },
     { value: 'finance', label: 'Finance', icon: <Landmark className="w-4 h-4" />, locked: !canParticipate },
-    { value: 'announcements', label: 'Announcements', icon: <Megaphone className="w-4 h-4" />, locked: !canParticipate },
+    { value: 'announcements', label: 'Updates', icon: <Megaphone className="w-4 h-4" />, locked: !canParticipate },
     { value: 'analytics', label: 'Analytics', icon: <TrendingUp className="w-4 h-4" />, locked: !canParticipate },
   ];
 

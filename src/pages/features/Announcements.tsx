@@ -49,7 +49,7 @@ import {
 
 interface NotificationItem {
   id?: string;
-  type: 'announcement' | 'quiz' | 'course' | 'reminder' | 'motivation';
+  type: 'announcement' | 'update' | 'quiz' | 'course' | 'reminder' | 'motivation';
   title: string;
   body: string;
   link?: string;
@@ -71,7 +71,7 @@ interface NotificationItem {
 
 type TabCategory = 'all' | 'updates' | 'opportunities' | 'insights';
 
-export default function Announcements() {
+export default function Updates() {
   const navigate = useNavigate();
   const { userRole, currentUser } = useAuth();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -170,7 +170,7 @@ export default function Announcements() {
   const filteredNotifications = notifications.filter(a => {
     if (activeTab === 'all') return true;
     if (activeTab === 'updates') {
-      return a.type === 'announcement' || !a.type;
+      return a.type === 'announcement' || a.type === 'update' || !a.type;
     }
     if (activeTab === 'opportunities') {
       return a.type === 'course' || a.type === 'quiz';
@@ -293,7 +293,7 @@ export default function Announcements() {
             <DropdownMenuContent align="end" className="w-48 rounded-xl glass-card">
               {canCreate && (
                 <>
-                  <DropdownMenuItem onClick={() => navigate('/announcements/create')} className="gap-2 cursor-pointer">
+                  <DropdownMenuItem onClick={() => navigate('/updates/create')} className="gap-2 cursor-pointer">
                     <Plus className="w-4 h-4 text-emerald-500" />
                     <span>Create Notification</span>
                   </DropdownMenuItem>
