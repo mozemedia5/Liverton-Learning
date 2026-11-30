@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
-  BarChart3, ChevronLeft, ChevronRight, HeartHandshake, Home, LogOut,
+  BarChart3, ChevronLeft, ChevronRight, HeartHandshake, Home, LogOut, GraduationCap,
   MessageCircle, Moon, Settings, ShieldCheck, Sparkles, Sun, Users,
   UserRound,
 } from 'lucide-react';
@@ -50,7 +50,7 @@ export function DesktopNavbar({ userRole, isCollapsed, setIsCollapsed }: Desktop
 
   const sections = useMemo(() => {
     const home: NavItem = { label: 'Overview', path: homeFor(userRole), icon: Home };
-    const primary: NavItem[] = [home, { label: 'Liv Teams', path: '/features/liv-teams', icon: Users }];
+    const primary: NavItem[] = [home, { label: 'Liv Teams', path: '/features/liv-teams', icon: Users }, { label: 'Mentory', path: '/mentory', icon: GraduationCap }];
     const tools: NavItem[] = [
       { label: 'LivFund', path: '/features/liv-fund', icon: HeartHandshake },
       { label: 'Chat', path: '/chat', icon: MessageCircle, badge: unreadChats > 0 ? String(unreadChats) : undefined },

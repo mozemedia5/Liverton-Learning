@@ -1,0 +1,112 @@
+import type { UserRole } from '@/types';
+
+export type MentoryRequestStatus = 'pending' | 'accepted' | 'declined' | 'withdrawn';
+export type MentorshipStatus = 'active' | 'paused' | 'completed' | 'terminated';
+export type MentoryFormat = 'online' | 'in_person' | 'either';
+export type MentoryGoalStatus = 'not_started' | 'in_progress' | 'completed';
+export type MentoryTaskStatus = 'open' | 'in_progress' | 'completed';
+export type MentoryPriority = 'low' | 'normal' | 'high';
+export type MentorySessionStatus = 'scheduled' | 'completed' | 'cancelled' | 'missed';
+
+export interface MentorProfile {
+  ownerId: string;
+  displayName: string;
+  role: UserRole;
+  headline: string;
+  biography: string;
+  expertise: string[];
+  industries: string[];
+  languages: string[];
+  experienceYears: number;
+  formats: MentoryFormat[];
+  location?: string;
+  isPublished: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface MentorRequest {
+  id: string;
+  menteeId: string;
+  menteeName: string;
+  menteeRole: UserRole;
+  mentorId: string;
+  mentorName: string;
+  mentorshipType: 'individual';
+  objectives: string;
+  expectations: string;
+  preferredFormat: MentoryFormat;
+  relevantBackground: string;
+  message: string;
+  status: MentoryRequestStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface Mentorship {
+  id: string;
+  requestId: string;
+  mentorId: string;
+  mentorName: string;
+  menteeId: string;
+  menteeName: string;
+  participants: string[];
+  status: MentorshipStatus;
+  objectives: string;
+  preferredFormat: MentoryFormat;
+  chatId?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface MentoryGoal {
+  id: string;
+  mentorshipId: string;
+  createdBy: string;
+  title: string;
+  outcome: string;
+  dueDate: string;
+  status: MentoryGoalStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface MentoryTask {
+  id: string;
+  mentorshipId: string;
+  createdBy: string;
+  assigneeId: string;
+  title: string;
+  description: string;
+  dueDate: string;
+  priority: MentoryPriority;
+  status: MentoryTaskStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface MentorySession {
+  id: string;
+  mentorshipId: string;
+  createdBy: string;
+  title: string;
+  objectives: string;
+  startAt: string;
+  durationMinutes: number;
+  timezone: string;
+  format: Exclude<MentoryFormat, 'either'>;
+  meetingLink?: string;
+  location?: string;
+  status: MentorySessionStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface MentoryActivity {
+  id: string;
+  mentorshipId: string;
+  actorId: string;
+  kind: string;
+  summary: string;
+  createdAt?: unknown;
+}

@@ -20,12 +20,13 @@ export default function AuthenticatedLayout(props: { children?: React.ReactNode 
   }, [location.pathname]);
 
   const isFullScreenPage = location.pathname.startsWith('/chat') || location.pathname === '/features/hanna-ai';
+  const isChatPage = location.pathname.startsWith('/chat');
   const isHannaAiFullScreenPage = location.pathname === '/features/hanna-ai';
   const isDashboardPage = /^\/(?:dashboard|student\/dashboard|teacher\/dashboard|parent\/dashboard|school-admin\/dashboard|admin\/dashboard)\/?$/.test(location.pathname);
 
   return (
     <div className="liv-shell liv-gemini-shell">
-      {isAuthenticated && (
+      {isAuthenticated && !isChatPage && (
         <>
           <div className="hidden lg:block">
             <DesktopNavbar userRole={userRole} isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
@@ -38,7 +39,7 @@ export default function AuthenticatedLayout(props: { children?: React.ReactNode 
         </>
       )}
 
-      <main className={`liv-main ${isSidebarCollapsed ? 'liv-main-collapsed' : ''} ${isFullScreenPage ? 'liv-main-fullscreen' : ''}`}>
+      <main className={`liv-main ${isSidebarCollapsed ? 'liv-main-collapsed' : ''} ${isFullScreenPage ? 'liv-main-fullscreen' : ''} ${isChatPage ? 'liv-main-chat' : ''}`}>
         {props.children ?? <Outlet />}
       </main>
 

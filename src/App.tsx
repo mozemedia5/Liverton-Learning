@@ -44,6 +44,7 @@ const Tearn = lazy(() => import('@/pages/features/tearn/TearnDashboard'));
 const Payments = lazy(() => import('@/pages/features/Payments'));
 const Profile = lazy(() => import('@/pages/features/Profile'));
 const Settings = lazy(() => import('@/pages/features/Settings'));
+const Mentory = lazy(() => import('@/pages/features/Mentory'));
 
 // New Global Features
 const LivTeams = lazy(() => import('@/pages/features/liv-teams/LivTeams'));
@@ -249,6 +250,8 @@ function AppRoutes() {
       <Route path="/features/liv-teams/meeting/:teamId/:meetingId" element={<ProtectedRoute allowedRoles={['student', 'teacher', 'school_admin', 'parent', 'platform_admin']}><AuthenticatedLayout><TeamMeetingRoom /></AuthenticatedLayout></ProtectedRoute>} />
 
       {/* Shared Feature Routes - Protected, accessible to all authenticated users */}
+      <Route path="/mentory" element={<ProtectedRoute><AuthenticatedLayout><Mentory /></AuthenticatedLayout></ProtectedRoute>} />
+      <Route path="/mentory/:mentorshipId" element={<ProtectedRoute><AuthenticatedLayout><Mentory /></AuthenticatedLayout></ProtectedRoute>} />
       <Route path="/updates" element={
         <ProtectedRoute allowedRoles={['student', 'teacher', 'school_admin', 'parent', 'platform_admin']}>
           <AuthenticatedLayout><Announcements /></AuthenticatedLayout>

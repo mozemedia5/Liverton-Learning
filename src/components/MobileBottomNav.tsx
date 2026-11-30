@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, MessageSquare, MoreHorizontal, Bell, Settings, X, Users, HeartHandshake, UserRound, LogOut, Moon, Sun, Sparkles } from 'lucide-react';
+import { Home, MessageSquare, MoreHorizontal, Bell, Settings, X, Users, HeartHandshake, UserRound, LogOut, Moon, Sun, Sparkles, GraduationCap } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
@@ -22,6 +22,7 @@ const roleNavigation = (_role: Role, openMore: () => void): { main: NavItem[]; s
     { name: 'LivFund', path: '/features/liv-fund', icon: HeartHandshake },
     { name: 'Updates', path: '/updates', icon: Bell },
     { name: 'Hanna AI', path: '/features/hanna-ai', icon: Sparkles },
+    { name: 'Mentory', path: '/mentory', icon: GraduationCap },
     { name: 'Profile', path: '/profile', icon: UserRound },
     { name: 'Settings', path: '/settings', icon: Settings },
   ];

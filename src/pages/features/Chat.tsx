@@ -99,8 +99,8 @@ export default function Chat() {
 
   // Chat settings state
   const [chatSettings, setChatSettings] = useState<ChatSettingsType>({
-    theme: 'light',
-    wallpaper: '#FFFFFF',
+    theme: 'dark',
+    wallpaper: '#212121',
     wallpaperType: 'color',
     fontStyle: 'normal',
     fontSize: 14,
@@ -460,17 +460,14 @@ export default function Chat() {
   return (
     <>
       <SEO title="Chats" description="Chat with teachers, students and school teams on Liverton Learning." noIndex />
-    <div className="liv-chat-page flex h-full bg-white dark:bg-[#07070a] overflow-hidden relative">
-      {/* Background decoration */}
-      <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-emerald-500/5 dark:bg-emerald-500/10 blur-[120px] rounded-full pointer-events-none z-0" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-yellow-500/5 dark:bg-yellow-500/5 blur-[120px] rounded-full pointer-events-none z-0" />
+    <div className="liv-chat-page flex h-full overflow-hidden relative">
 
       {/* Sidebar - Chat List */}
       <aside 
         className={`
           ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-          liv-chat-sidebar fixed inset-y-0 left-0 z-30 w-80 lg:relative lg:translate-x-0
-          bg-white/95 dark:bg-[#0d0d12]/95 border-r border-gray-200 dark:border-white/5 backdrop-blur-md
+          liv-chat-sidebar fixed inset-y-0 left-0 z-30 w-[260px] lg:relative lg:translate-x-0
+          backdrop-blur-md
           transition-all duration-300 ease-in-out flex flex-col z-20
         `}
       >
@@ -700,7 +697,7 @@ export default function Chat() {
 
             {/* Messages Area with Wallpaper */}
             <div
-              className="flex-1 overflow-y-auto p-4 space-y-1"
+              className="liv-chat-messages flex-1 overflow-y-auto p-4 space-y-1"
               style={getWallpaperStyle()}
             >
               {messageGroups.map((group, groupIdx) => (
@@ -719,10 +716,10 @@ export default function Chat() {
                         className={`flex ${isMe ? 'justify-end' : 'justify-start'} mb-2`}
                       >
                         <div className={`
-                          max-w-[85%] sm:max-w-[70%] rounded-2xl p-2.5 sm:p-3 shadow-sm transition-all
+                          liv-chat-message max-w-[85%] sm:max-w-[70%] rounded-2xl p-2.5 sm:p-3 transition-all
                           ${isMe
-                            ? `bg-blue-600 text-white rounded-tr-none`
-                            : 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white rounded-tl-none border border-gray-100 dark:border-gray-700'}
+                            ? `liv-chat-message-sent rounded-tr-none`
+                            : 'liv-chat-message-received rounded-tl-none'}
                         `}
                         style={{
                           fontSize: `${chatSettings.fontSize}px`,
@@ -797,7 +794,7 @@ export default function Chat() {
             <footer className="sticky bottom-0 z-20 shrink-0 p-3 sm:p-4 bg-white/95 dark:bg-[#080a0f]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-white/10">
               <form 
                 onSubmit={handleSendMessage}
-                className="liv-chat-composer-form relative flex flex-col gap-2 rounded-[24px] border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[.05] p-3 shadow-[0_8px_30px_rgb(0,0,0,0.06)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] focus-within:border-emerald-500/80 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all max-w-4xl mx-auto w-full"
+                className="liv-chat-composer-form relative flex flex-col gap-2 rounded-[24px] border p-3 transition-all max-w-[768px] mx-auto w-full"
               >
                 <input
                   ref={fileInputRef}
@@ -814,7 +811,7 @@ export default function Chat() {
                       setMessageInput(e.target.value);
                       const target = e.target;
                       target.style.height = "auto";
-                      target.style.height = `${Math.min(target.scrollHeight, 112)}px`;
+                      target.style.height = `${Math.min(target.scrollHeight, 200)}px`;
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
@@ -824,7 +821,7 @@ export default function Chat() {
                     }}
                     rows={1}
                     placeholder="Type a message..." 
-                    className="w-full min-h-[38px] max-h-[112px] bg-transparent resize-none border-none outline-none px-2 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                    className="liv-chat-textarea w-full min-h-[38px] max-h-[200px] bg-transparent resize-none border-none outline-none px-2 py-1.5 text-base focus:outline-none focus:ring-0"
                   />
                 </div>
 
@@ -879,7 +876,7 @@ export default function Chat() {
                   <Button
                     type="submit"
                     disabled={!messageInput.trim() || uploadingFile}
-                    className="h-8 w-8 rounded-full p-0 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white shadow-md shadow-emerald-600/20 transition-transform active:scale-95 flex items-center justify-center shrink-0"
+                    className="liv-chat-send h-8 w-8 rounded-full p-0 transition-transform active:scale-95 flex items-center justify-center shrink-0"
                   >
                     <Send className="w-4 h-4" />
                   </Button>
@@ -888,7 +885,7 @@ export default function Chat() {
             </footer>
           </>
         ) : (
-          <div className="liv-chat-empty flex-1 flex flex-col items-center justify-center p-8 text-center bg-gray-50 dark:bg-black">
+          <div className="liv-chat-empty flex-1 flex flex-col items-center justify-center p-8 text-center">
             <div className="w-20 h-20 bg-emerald-100 dark:bg-emerald-900/30 rounded-full flex items-center justify-center mb-6">
               <MessageSquare className="w-10 h-10 text-emerald-600" />
             </div>

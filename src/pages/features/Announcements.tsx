@@ -46,6 +46,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import { isUpdateNotificationType } from '@/lib/updateNotifications';
 
 interface NotificationItem {
   id?: string;
@@ -170,7 +171,7 @@ export default function Updates() {
   const filteredNotifications = notifications.filter(a => {
     if (activeTab === 'all') return true;
     if (activeTab === 'updates') {
-      return a.type === 'announcement' || a.type === 'update' || !a.type;
+      return isUpdateNotificationType(a.type);
     }
     if (activeTab === 'opportunities') {
       return a.type === 'course' || a.type === 'quiz';

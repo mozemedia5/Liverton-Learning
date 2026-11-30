@@ -1432,3 +1432,124 @@ body {
 .dark .liv-gemini-shell .liv-mobile-nav,
 .dark .liv-gemini-shell .liv-mobile-sheet { background-color: rgba(30, 31, 32, .94); }
 .dark .liv-gemini-shell .liv-card { background-color: rgba(30, 31, 32, .84); }
+
+
+/* ChatGPT-inspired application surface system (dark by default, explicit light override). */
+:root {
+  color-scheme: dark;
+  --liv-bg: #212121;
+  --liv-canvas: #212121;
+  --liv-ink: #ececec;
+  --liv-muted: #b4b4b4;
+  --liv-line: rgba(255, 255, 255, .1);
+  --liv-card: #2f2f2f;
+  --liv-soft-surface: #2f2f2f;
+  --liv-dark-bg: #212121;
+  --liv-dark-surface: #2f2f2f;
+  --liv-dark-raised: #383838;
+  --liv-shadow: 0 12px 32px rgba(0, 0, 0, .16);
+  --app-sidebar: #171717;
+  --app-hover: #383838;
+}
+:root:not(.dark) {
+  color-scheme: light;
+  --liv-bg: #ffffff;
+  --liv-canvas: #ffffff;
+  --liv-ink: #0d0d0d;
+  --liv-muted: #5d5d5d;
+  --liv-line: rgba(0, 0, 0, .1);
+  --liv-card: #f4f4f4;
+  --liv-soft-surface: #f4f4f4;
+  --liv-dark-bg: #ffffff;
+  --liv-dark-surface: #f4f4f4;
+  --liv-dark-raised: #ececec;
+  --liv-shadow: 0 12px 32px rgba(0, 0, 0, .06);
+  --app-sidebar: #f9f9f9;
+  --app-hover: #ececec;
+}
+body, #root { background: var(--liv-bg); color: var(--liv-ink); }
+body { font-family: 'Söhne', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.dark body, .dark #root { background: var(--liv-bg); color: var(--liv-ink); }
+.liv-shell, .dark .liv-shell { color: var(--liv-ink); background: var(--liv-canvas); }
+.liv-main { color: var(--liv-ink); }
+.liv-card, .liv-list-row, .liv-chip, .liv-sidebar, .liv-mobile-nav, .liv-mobile-sheet,
+.dark .liv-card, .dark .liv-list-row, .dark .liv-chip, .dark .liv-sidebar, .dark .liv-mobile-nav, .dark .liv-mobile-sheet {
+  background: var(--liv-card); color: var(--liv-ink); border-color: var(--liv-line); box-shadow: var(--liv-shadow);
+}
+.liv-sidebar, .dark .liv-sidebar { background: var(--app-sidebar); border-right: 1px solid var(--liv-line); box-shadow: none; }
+.liv-workspace, .dark .liv-workspace { background: var(--liv-bg); border-color: var(--liv-line); }
+.liv-nav-item, .dark .liv-nav-item { color: var(--liv-muted); }
+.liv-nav-item:hover, .dark .liv-nav-item:hover,
+.liv-user-card:hover, .liv-logout:hover, .liv-theme-toggle:hover,
+.dark .liv-user-card:hover, .dark .liv-logout:hover, .dark .liv-theme-toggle:hover { background: var(--app-hover); color: var(--liv-ink); }
+.liv-nav-item.is-active, .dark .liv-nav-item.is-active { background: var(--liv-ink); color: var(--liv-bg); box-shadow: none; }
+.liv-nav-label, .dark .liv-nav-label { color: var(--liv-muted); }
+.liv-sidebar-brand strong, .dark .liv-sidebar-brand strong, .liv-workspace strong, .dark .liv-workspace strong { color: var(--liv-ink); }
+.liv-collapse, .dark .liv-collapse { background: var(--liv-card); border-color: var(--liv-line); color: var(--liv-muted); }
+.liv-main-chat, .liv-main-fullscreen.liv-main-chat { min-height: 100dvh; height: 100dvh; max-height: 100dvh; overflow: hidden; padding: 0 !important; }
+.liv-chat-page { min-height: 100%; height: 100%; background: var(--liv-bg); color: var(--liv-ink); font-size: 14px; }
+.liv-chat-sidebar { width: 260px; flex: 0 0 260px; background: var(--app-sidebar); color: var(--liv-ink); border-color: var(--liv-line); box-shadow: none; }
+.liv-chat-sidebar-header { min-height: 56px; border-color: var(--liv-line); }
+.liv-chat-sidebar input { background: transparent; color: var(--liv-ink); border: 1px solid var(--liv-line); border-radius: 10px; }
+.liv-chat-sidebar input::placeholder, .liv-chat-textarea::placeholder { color: #8e8ea0; opacity: 1; }
+.liv-chat-sidebar button:hover { background-color: var(--app-hover); }
+.liv-chat-header { min-height: 56px; height: 56px; padding: 0 20px; background: var(--liv-bg); border-color: var(--liv-line); color: var(--liv-ink); }
+.liv-chat-messages { background: var(--liv-bg); scrollbar-color: #424242 transparent; }
+.liv-chat-message { max-width: min(768px, 88%); border-radius: 18px; box-shadow: none; line-height: 1.65; font-size: 16px; }
+.liv-chat-message-sent { background: #2f2f2f; color: #ececec; }
+.liv-chat-message-received { background: transparent; color: #ececec; border: 0; }
+:root:not(.dark) .liv-chat-message-sent { background: #f4f4f4; color: #0d0d0d; }
+:root:not(.dark) .liv-chat-message-received { color: #0d0d0d; }
+.liv-chat-composer-form { background: #2f2f2f; border-color: rgba(255,255,255,.1); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+:root:not(.dark) .liv-chat-composer-form { background: #f4f4f4; border-color: rgba(0,0,0,.1); box-shadow: 0 8px 24px rgba(0,0,0,.06); }
+.liv-chat-composer-form:focus-within { border-color: rgba(255,255,255,.26); }
+:root:not(.dark) .liv-chat-composer-form:focus-within { border-color: rgba(0,0,0,.26); }
+.liv-chat-textarea { color: #ececec; line-height: 1.5; }
+:root:not(.dark) .liv-chat-textarea { color: #0d0d0d; }
+.liv-chat-composer-form > div:last-child { border-color: var(--liv-line); }
+.liv-chat-send { background: #fff; color: #0d0d0d; box-shadow: none; }
+.liv-chat-send:hover:not(:disabled) { background: #e7e7e7; }
+.liv-chat-send:disabled { background: #676767; color: #212121; opacity: 1; }
+:root:not(.dark) .liv-chat-send { background: #0d0d0d; color: #fff; }
+:root:not(.dark) .liv-chat-send:disabled { background: #d2d2d2; color: #fff; }
+.liv-chat-empty { background: var(--liv-bg); color: var(--liv-ink); }
+.liv-chat-empty > div:first-child { background: var(--liv-card); }
+.liv-chat-empty h2 { font-size: 24px; font-weight: 600; letter-spacing: -.025em; }
+.liv-chat-empty p { color: var(--liv-muted); }
+.liv-chat-page .bg-white, .liv-chat-page .dark\\:bg-gray-800 { color: var(--liv-ink); }
+.liv-chat-page .text-gray-500 { color: var(--liv-muted); }
+.liv-chat-page .border-gray-200, .liv-chat-page .border-gray-100 { border-color: var(--liv-line); }
+.liv-chat-page .bg-gray-100 { background-color: var(--liv-card); }
+.liv-chat-page .dark\\:bg-gray-900 { background-color: var(--liv-card); }
+.lp-auth-shell { background: var(--liv-bg) !important; color: var(--liv-ink) !important; }
+.lp-auth-shell :is(input, textarea, select) { color: var(--liv-ink); background: var(--liv-card); border-color: var(--liv-line); }
+.lp-desktop-sidebar { background: var(--app-sidebar) !important; color: var(--liv-ink) !important; border-color: var(--liv-line) !important; box-shadow: none !important; }
+.lp-desktop-sidebar .bg-slate-50, .lp-desktop-sidebar .bg-slate-900\\/40 { background: var(--liv-card) !important; }
+.lp-desktop-sidebar button:hover, .lp-desktop-sidebar a:hover { background: var(--app-hover) !important; }
+.lp-mobile-bottom-nav > div { background: var(--app-sidebar) !important; border-color: var(--liv-line) !important; box-shadow: var(--liv-shadow) !important; }
+@media (max-width: 1023px) {
+  .liv-chat-sidebar { position: fixed; width: min(300px, 86vw); flex-basis: auto; }
+  .liv-chat-page > main { min-width: 0; width: 100%; }
+}
+@media (max-width: 767px) {
+  .liv-main-chat, .liv-main-fullscreen.liv-main-chat { padding: 0 !important; }
+  .liv-chat-header { padding-inline: 12px; }
+  .liv-chat-messages { padding: 12px; }
+  .liv-chat-message { max-width: 92%; font-size: 16px; }
+  .liv-chat-page footer { padding: 10px 12px max(10px, env(safe-area-inset-bottom)); }
+  .liv-chat-composer-form { border-radius: 24px; }
+}
+@media (min-width: 1024px) {
+  .liv-chat-sidebar { position: relative; inset: auto; transform: none !important; }
+  .liv-chat-page > main { min-width: 0; }
+}
+
+/* Existing utility-based screens inherit the same surfaces without altering their data flows. */
+.dark [class~="bg-white"], .dark [class~="bg-white/80"], .dark [class~="bg-white/90"], .dark [class~="bg-white/95"] { background-color: #2f2f2f !important; }
+.dark [class~="bg-gray-50"], .dark [class~="bg-slate-50"], .dark [class~="bg-slate-100"], .dark [class~="bg-gray-100"] { background-color: #2f2f2f !important; }
+.dark [class~="bg-gray-900"], .dark [class~="bg-slate-900"], .dark [class~="bg-black"] { background-color: #171717 !important; }
+.dark [class~="text-gray-900"], .dark [class~="text-slate-900"], .dark [class~="text-gray-800"], .dark [class~="text-slate-800"] { color: #ececec !important; }
+.dark [class~="text-gray-700"], .dark [class~="text-slate-700"], .dark [class~="text-gray-600"], .dark [class~="text-slate-600"] { color: #b4b4b4 !important; }
+.dark [class~="border-gray-200"], .dark [class~="border-slate-200"], .dark [class~="border-gray-100"] { border-color: rgba(255,255,255,.1) !important; }
+.dark :is(input, textarea, select):not(.liv-chat-textarea) { color: #ececec; border-color: rgba(255,255,255,.1); }
+.dark :is(input, textarea, select)::placeholder { color: #8e8ea0; opacity: 1; }

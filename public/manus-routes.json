@@ -1,0 +1,244 @@
+{
+  "routes": [
+    {
+      "path": "/",
+      "title": "Liverton Learning"
+    },
+    {
+      "path": "/get-started",
+      "title": "Get Started"
+    },
+    {
+      "path": "/login",
+      "title": "Sign In"
+    },
+    {
+      "path": "/register",
+      "title": "Register"
+    },
+    {
+      "path": "/register/student",
+      "title": "Student Registration"
+    },
+    {
+      "path": "/register/teacher",
+      "title": "Educator Registration"
+    },
+    {
+      "path": "/register/school-admin",
+      "title": "Organization Registration"
+    },
+    {
+      "path": "/register/parent",
+      "title": "Parent Registration"
+    },
+    {
+      "path": "/verify-email",
+      "title": "Verify Email"
+    },
+    {
+      "path": "/register/verify-student",
+      "title": "Verify Student"
+    },
+    {
+      "path": "/about",
+      "title": "About"
+    },
+    {
+      "path": "/about/schools",
+      "title": "For Schools"
+    },
+    {
+      "path": "/about/teachers",
+      "title": "For Educators"
+    },
+    {
+      "path": "/about/students",
+      "title": "For Students"
+    },
+    {
+      "path": "/about/parents",
+      "title": "For Parents"
+    },
+    {
+      "path": "/support",
+      "title": "Support"
+    },
+    {
+      "path": "/privacy-policy",
+      "title": "Privacy Policy"
+    },
+    {
+      "path": "/terms",
+      "title": "Terms of Service"
+    },
+    {
+      "path": "/dashboard",
+      "title": "Dashboard"
+    },
+    {
+      "path": "/student/*",
+      "title": "Student Redirect"
+    },
+    {
+      "path": "/teacher/*",
+      "title": "Educator Redirect"
+    },
+    {
+      "path": "/parent/*",
+      "title": "Parent Redirect"
+    },
+    {
+      "path": "/school-admin/*",
+      "title": "Organization Redirect"
+    },
+    {
+      "path": "/admin/dashboard",
+      "title": "Admin Dashboard"
+    },
+    {
+      "path": "/admin/users",
+      "title": "User Management"
+    },
+    {
+      "path": "/admin/analytics",
+      "title": "System Analytics"
+    },
+    {
+      "path": "/admin/moderation",
+      "title": "Content Moderation"
+    },
+    {
+      "path": "/admin/monitoring",
+      "title": "Global Monitoring"
+    },
+    {
+      "path": "/admin/dashboard-announcements",
+      "title": "Announcement Management"
+    },
+    {
+      "path": "/admin/dashboard-banners",
+      "title": "Dashboard Banners"
+    },
+    {
+      "path": "/admin/liv-teams-promotions",
+      "title": "Liv Teams Promotions"
+    },
+    {
+      "path": "/features/liv-teams/invite/:inviteId",
+      "title": "Team Invitation"
+    },
+    {
+      "path": "/features/liv-teams",
+      "title": "Liv Teams"
+    },
+    {
+      "path": "/features/liv-teams/workspace/:teamId",
+      "title": "Team Workspace"
+    },
+    {
+      "path": "/features/liv-teams/meeting/:teamId/:meetingId",
+      "title": "Team Meeting"
+    },
+    {
+      "path": "/mentory",
+      "title": "Mentory"
+    },
+    {
+      "path": "/mentory/:mentorshipId",
+      "title": "Mentorship Workspace"
+    },
+    {
+      "path": "/updates",
+      "title": "Updates"
+    },
+    {
+      "path": "/updates/create",
+      "title": "Create Update"
+    },
+    {
+      "path": "/announcements/*",
+      "title": "Updates Redirect"
+    },
+    {
+      "path": "/features/liv-fund",
+      "title": "LivFund"
+    },
+    {
+      "path": "/features/hanna-ai",
+      "title": "Hanna AI"
+    },
+    {
+      "path": "/features/tearn",
+      "title": "TEARN"
+    },
+    {
+      "path": "/chat",
+      "title": "Chat"
+    },
+    {
+      "path": "/chat/:chatId",
+      "title": "Conversation"
+    },
+    {
+      "path": "/profile/:userId",
+      "title": "Public Profile"
+    },
+    {
+      "path": "/payments",
+      "title": "Payments"
+    },
+    {
+      "path": "/profile",
+      "title": "Profile"
+    },
+    {
+      "path": "/settings",
+      "title": "Settings"
+    },
+    {
+      "path": "/courses/*",
+      "title": "Courses Redirect"
+    },
+    {
+      "path": "/calendar/*",
+      "title": "Calendar Redirect"
+    },
+    {
+      "path": "/dashboard/documents/*",
+      "title": "Documents Redirect"
+    },
+    {
+      "path": "/features/liv-mart/*",
+      "title": "LivMart Redirect"
+    },
+    {
+      "path": "/admin/livmart-moderation",
+      "title": "LivMart Admin Redirect"
+    },
+    {
+      "path": "/features/calculator/*",
+      "title": "Calculator Redirect"
+    },
+    {
+      "path": "/student",
+      "title": "Student Redirect"
+    },
+    {
+      "path": "/teacher",
+      "title": "Educator Redirect"
+    },
+    {
+      "path": "/parent",
+      "title": "Parent Redirect"
+    },
+    {
+      "path": "/school-admin",
+      "title": "Organization Redirect"
+    },
+    {
+      "path": "/pwa-debug",
+      "title": "PWA Diagnostics"
+    }
+  ]
+}

@@ -25,6 +25,10 @@ service cloud.firestore {
     function isStudent() {
       return isAuthenticated() && currentUserData().role == 'student';
     }
+    function isMentoryMember(mentorshipId) {
+      return isAuthenticated() && exists(/databases/$(database)/documents/mentorships/$(mentorshipId)) &&
+        currentUserId() in get(/databases/$(database)/documents/mentorships/$(mentorshipId)).data.participants;
+    }
     function currentUserSchoolId() {
       return currentUserData().schoolId;
     }
@@ -129,6 +133,23 @@ service cloud.firestore {
         request.resource.data.senderId == currentUserId() &&
         isTeamMember(request.resource.data.teamId);
       allow create: if isAuthenticated() && request.resource.data.get('notificationType', '') == 'team_invitation' && request.resource.data.senderId == currentUserId() && isTeamMember(request.resource.data.teamId);
+      allow create: if isAuthenticated() && request.resource.data.senderId == currentUserId() &&
+        request.resource.data.notificationType in ['mentory_request', 'mentory_accepted', 'mentory_declined', 'mentory_withdrawn'] &&
+        request.resource.data.targetUsers is list && request.resource.data.targetUsers.size() == 1 &&
+        exists(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)) &&
+        ((request.resource.data.notificationType == 'mentory_request' &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.menteeId == currentUserId() &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.mentorId == request.resource.data.targetUsers[0] &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.status == 'pending') ||
+         (request.resource.data.notificationType in ['mentory_accepted', 'mentory_declined'] &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.mentorId == currentUserId() &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.menteeId == request.resource.data.targetUsers[0] &&
+          ((request.resource.data.notificationType == 'mentory_accepted' && get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.status == 'accepted') ||
+           (request.resource.data.notificationType == 'mentory_declined' && get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.status == 'declined'))) ||
+         (request.resource.data.notificationType == 'mentory_withdrawn' &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.menteeId == currentUserId() &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.mentorId == request.resource.data.targetUsers[0] &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.status == 'withdrawn'));
       // Account setup reminders are system-generated and may only target the
       // authenticated user who owns the reminder document.
       allow create, update: if isAuthenticated() &&
@@ -550,6 +571,62 @@ service cloud.firestore {
       allow create: if isAuthenticated() && request.resource.data.uploader == currentUserId();
       allow update: if isPlatformAdmin() || (isAuthenticated() && resource.data.uploader == currentUserId());
       allow delete: if isPlatformAdmin() || (isAuthenticated() && resource.data.uploader == currentUserId());
+    }
+    match /mentoryProfiles/{uid} {
+      allow read: if isAuthenticated() && (uid == currentUserId() || resource.data.isPublished == true);
+      allow create: if isAuthenticated() && uid == currentUserId() && request.resource.data.ownerId == currentUserId() &&
+        request.resource.data.displayName is string && request.resource.data.displayName.size() <= 100 &&
+        request.resource.data.headline is string && request.resource.data.headline.size() <= 140 &&
+        request.resource.data.biography is string && request.resource.data.biography.size() <= 2000 &&
+        request.resource.data.expertise is list && request.resource.data.expertise.size() <= 12 && request.resource.data.isPublished is bool;
+      allow update: if isAuthenticated() && uid == currentUserId() && resource.data.ownerId == currentUserId() &&
+        request.resource.data.ownerId == currentUserId() && request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() <= 100 && request.resource.data.headline is string &&
+        request.resource.data.headline.size() <= 140 && request.resource.data.biography is string &&
+        request.resource.data.biography.size() <= 2000 && request.resource.data.expertise is list &&
+        request.resource.data.expertise.size() <= 12 && request.resource.data.isPublished is bool;
+      allow delete: if isAuthenticated() && uid == currentUserId();
+    }
+    match /mentoryRequests/{requestId} {
+      allow read: if isAuthenticated() && (resource.data.menteeId == currentUserId() || resource.data.mentorId == currentUserId());
+      allow create: if isAuthenticated() && requestId == request.resource.data.menteeId + '__' + request.resource.data.mentorId &&
+        request.resource.data.menteeId == currentUserId() && request.resource.data.mentorId != currentUserId() &&
+        request.resource.data.mentorshipType == 'individual' && request.resource.data.status == 'pending' &&
+        request.resource.data.objectives is string && request.resource.data.objectives.size() >= 10 &&
+        exists(/databases/$(database)/documents/mentoryProfiles/$(request.resource.data.mentorId)) &&
+        get(/databases/$(database)/documents/mentoryProfiles/$(request.resource.data.mentorId)).data.isPublished == true;
+      allow update: if isAuthenticated() && request.resource.data.menteeId == resource.data.menteeId &&
+        request.resource.data.mentorId == resource.data.mentorId &&
+        ((resource.data.mentorId == currentUserId() && resource.data.status == 'pending' && request.resource.data.status in ['accepted','declined'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])) ||
+         (resource.data.menteeId == currentUserId() && resource.data.status == 'pending' && request.resource.data.status == 'withdrawn' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])) ||
+         (resource.data.menteeId == currentUserId() && resource.data.status in ['declined','withdrawn'] && request.resource.data.status == 'pending'));
+      allow delete: if false;
+    }
+    match /mentorships/{mentorshipId} {
+      allow read: if isAuthenticated() && currentUserId() in resource.data.participants;
+      allow create: if isAuthenticated() && existsAfter(/databases/$(database)/documents/mentoryRequests/$(mentorshipId)) &&
+        getAfter(/databases/$(database)/documents/mentoryRequests/$(mentorshipId)).data.status == 'accepted' &&
+        getAfter(/databases/$(database)/documents/mentoryRequests/$(mentorshipId)).data.mentorId == currentUserId() &&
+        request.resource.data.requestId == mentorshipId && request.resource.data.mentorId == currentUserId() &&
+        request.resource.data.participants.size() == 2 && currentUserId() in request.resource.data.participants;
+      allow update: if isAuthenticated() && currentUserId() in resource.data.participants &&
+        request.resource.data.participants == resource.data.participants && request.resource.data.mentorId == resource.data.mentorId &&
+        request.resource.data.menteeId == resource.data.menteeId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','chatId','updatedAt']) &&
+        (request.resource.data.status == resource.data.status || request.resource.data.status in ['active','paused','completed','terminated']);
+      allow delete: if false;
+    }
+    match /{mentoryItem}/{itemId} {
+      allow read: if mentoryItem in ['mentoryGoals','mentoryTasks','mentorySessions','mentoryActivities'] && isMentoryMember(resource.data.mentorshipId);
+      allow create: if mentoryItem in ['mentoryGoals','mentoryTasks','mentorySessions','mentoryActivities'] &&
+        request.resource.data.createdBy == currentUserId() && isMentoryMember(request.resource.data.mentorshipId) &&
+        (mentoryItem != 'mentoryActivities' || request.resource.data.summary is string);
+      allow update: if mentoryItem in ['mentoryGoals','mentoryTasks','mentorySessions'] &&
+        isMentoryMember(resource.data.mentorshipId) && request.resource.data.mentorshipId == resource.data.mentorshipId &&
+        request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
     }
     match /{collectionName}/{document=**} {
       allow read, write: if isPlatformAdmin() ||
