@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Card, CardContent } from '@/components/ui/card';
 import { User, Mail, Lock, Eye, EyeOff, X, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { sendEmailVerification } from 'firebase/auth';
@@ -180,8 +179,8 @@ export default function Register() {
   };
 
   return (
-    <div className="auth-screen">
-      <Card className="auth-card relative overflow-hidden">
+    <main className="auth-screen auth-login auth-signup">
+      <div className="auth-login-content">
         {/* Dismiss Button */}
         <button
           onClick={() => navigate('/')}
@@ -191,7 +190,7 @@ export default function Register() {
           <X className="w-6 h-6" />
         </button>
 
-        <CardContent className="auth-card-content flex flex-col items-center">
+        <div className="auth-login-inner flex flex-col items-center">
           {/* Brand Logo Container */}
           <div className="auth-brand-mark flex items-center justify-center mb-3">
             <img
@@ -319,7 +318,7 @@ export default function Register() {
                 htmlFor="terms"
                 className="text-xs font-medium text-gray-500 dark:text-gray-400 leading-none cursor-pointer select-none"
               >
-                I agree to the <span className="text-[#00A86B] hover:underline">Terms</span> and <span className="text-[#00A86B] hover:underline">Privacy Policy</span>
+                I agree to the <a href="/terms" onClick={event => { event.preventDefault(); event.stopPropagation(); navigate('/terms'); }} className="text-[#171717] underline underline-offset-2 hover:text-gray-600">Terms of Service</a> and <a href="/privacy-policy" onClick={event => { event.preventDefault(); event.stopPropagation(); navigate('/privacy-policy'); }} className="text-[#171717] underline underline-offset-2 hover:text-gray-600">Privacy Policy</a>
               </label>
             </div>
 
@@ -400,8 +399,8 @@ export default function Register() {
               </button>
             </p>
           </div>
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </div>
+    </main>
   );
 }

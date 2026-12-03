@@ -323,3 +323,41 @@
   .golearn-home .pillar-card > img,
   .golearn-home .human-chat-art > img { filter: grayscale(1); }
 }
+
+/* Restore the intended warm, colorful GoLearn visual system and natural photography. */
+.golearn-home {
+  --g-ink: #20221f;
+  --g-paper: #f7f6f1;
+  --g-panel: #fff;
+  --g-muted: #74766f;
+  --g-line: rgba(32, 34, 31, .13);
+  --g-violet: #7253d4;
+  --g-mint: #c9edc9;
+  background: var(--g-paper);
+  color: var(--g-ink);
+  font-family: 'DM Sans', sans-serif;
+}
+.dark .golearn-home {
+  --g-ink: #f4f3ef;
+  --g-paper: #15171a;
+  --g-panel: #22252a;
+  --g-muted: #b0b2b4;
+  --g-line: rgba(255, 255, 255, .14);
+  --g-violet: #b49aff;
+  --g-mint: #344b40;
+}
+.golearn-home .hero-photo,
+.golearn-home .pillar-card > img,
+.golearn-home .human-chat-art > img { filter: none !important; }
+.golearn-home .float-icon { background: #eee8ff; color: #7253d4; }
+.golearn-home .pillar-icon { background: #ffffffdc; color: #382968; }
+.golearn-home .pillar-wash { background: linear-gradient(180deg, #10121830, #10121800 27%, #111318d9); }
+.golearn-home .pillar-hanna .pillar-wash { background: linear-gradient(180deg, #17122130, #21183920 25%, #171124e8); }
+.golearn-home .pillar-fund .pillar-wash { background: linear-gradient(180deg, #231b1730, #21191614 25%, #171513e6); }
+.golearn-home .closing-cta { background: #262722; }
+.golearn-home .closing-cta .section-overline { color: #d0bfff; }
+.golearn-home .closing-cta h2 em { color: #c9edc9; }
+.golearn-home .button-light { background: #f7f6f1; color: #20221f !important; }
+.golearn-home .button-light:hover { background: #d9caff; }
+.golearn-footer > div a:hover { color: var(--g-violet); text-decoration: underline; text-underline-offset: 3px; }
+.dark .golearn-home .hero-photo { border-color: #22252a; }

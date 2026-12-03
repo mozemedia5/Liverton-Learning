@@ -194,27 +194,28 @@ export function ChatSettingsEnhanced({
   const gradientWallpapers = getWallpapersByType('gradient');
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-4">
+      <Card className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
         {/* Header */}
-        <div className="sticky top-0 bg-white border-b p-6 flex justify-between items-center">
-          <h2 className="text-2xl font-bold">Chat Settings</h2>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 p-5 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:p-6">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-violet-700 dark:text-violet-300">Personalize your space</p><h2 className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">Chat Settings</h2></div>
           <button
             onClick={onClose}
-            className="p-1 hover:bg-gray-100 rounded-full transition"
+            className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+            aria-label="Close chat settings"
           >
             <X size={24} />
           </button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b">
+        <div className="flex border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60">
           <button
             onClick={() => setActiveTab('appearance')}
             className={`flex-1 py-4 px-6 font-medium border-b-2 transition ${
               activeTab === 'appearance'
-                ? 'border-blue-500 text-blue-600'
-                : 'border-transparent text-gray-600 hover:text-gray-900'
+                ? 'border-violet-600 text-violet-700 dark:border-violet-400 dark:text-violet-300'
+                : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
             }`}
           >
             <Palette size={18} className="inline mr-2" />
@@ -224,8 +225,8 @@ export function ChatSettingsEnhanced({
             onClick={() => setActiveTab('notifications')}
             className={`flex-1 py-4 px-6 font-medium border-b-2 transition ${
               activeTab === 'notifications'
-                ? 'border-blue-500 text-blue-600'
-                : 'border-transparent text-gray-600 hover:text-gray-900'
+                ? 'border-violet-600 text-violet-700 dark:border-violet-400 dark:text-violet-300'
+                : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
             }`}
           >
             <Bell size={18} className="inline mr-2" />
@@ -235,8 +236,8 @@ export function ChatSettingsEnhanced({
             onClick={() => setActiveTab('security')}
             className={`flex-1 py-4 px-6 font-medium border-b-2 transition ${
               activeTab === 'security'
-                ? 'border-blue-500 text-blue-600'
-                : 'border-transparent text-gray-600 hover:text-gray-900'
+                ? 'border-violet-600 text-violet-700 dark:border-violet-400 dark:text-violet-300'
+                : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
             }`}
           >
             <Lock size={18} className="inline mr-2" />
@@ -399,8 +400,8 @@ export function ChatSettingsEnhanced({
           {activeTab === 'notifications' && (
             <div className="space-y-6">
               <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg">
-                <h3 className="font-semibold text-blue-900 mb-2">Notification Settings</h3>
-                <p className="text-sm text-blue-800">
+                <h3 className="font-semibold text-blue-900 mb-2 dark:text-blue-200">Notification Settings</h3>
+                <p className="text-sm text-blue-800 dark:text-blue-200">
                   Control how you receive notifications for new messages
                 </p>
               </div>
@@ -455,8 +456,8 @@ export function ChatSettingsEnhanced({
           {activeTab === 'security' && (
             <div className="space-y-6">
               <div className="bg-purple-50 border border-purple-200 p-4 rounded-lg">
-                <h3 className="font-semibold text-purple-900 mb-2">Church Security Settings</h3>
-                <p className="text-sm text-purple-800">
+                <h3 className="font-semibold text-purple-900 mb-2 dark:text-purple-200">Privacy &amp; security</h3>
+                <p className="text-sm text-purple-800 dark:text-purple-200">
                   Manage privacy and security settings for your chat
                 </p>
               </div>
@@ -464,7 +465,7 @@ export function ChatSettingsEnhanced({
               {/* Privacy Notice */}
               <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-lg">
                 <p className="text-sm text-yellow-800">
-                  ℹ️ <strong>Privacy First:</strong> Your messages are encrypted and only visible to chat participants. We never share your data with third parties.
+                  <strong>Privacy first:</strong> Chat conversations are intended for their participants. Keep personal information private and report messages that make you uncomfortable.
                 </p>
               </div>
 
@@ -474,9 +475,9 @@ export function ChatSettingsEnhanced({
                   <div className="flex items-start gap-3">
                     <Lock size={20} className="text-green-600 mt-1" />
                     <div>
-                      <p className="font-medium">End-to-End Encryption</p>
-                      <p className="text-sm text-gray-600">
-                        All messages are encrypted and secure
+                      <p className="font-medium">Participant-only access</p>
+                      <p className="text-sm text-gray-600 dark:text-slate-400">
+                        Conversations are available to their authorized participants
                       </p>
                     </div>
                   </div>
@@ -488,7 +489,7 @@ export function ChatSettingsEnhanced({
                     <div>
                       <p className="font-medium">Data Protection</p>
                       <p className="text-sm text-gray-600">
-                        Your personal information is protected and never shared
+                        Share only the contact details you want other people to see
                       </p>
                     </div>
                   </div>
@@ -511,11 +512,11 @@ export function ChatSettingsEnhanced({
         </div>
 
         {/* Footer */}
-        <div className="sticky bottom-0 bg-white border-t p-6 flex gap-2">
-          <Button variant="outline" onClick={onClose} className="flex-1">
-            Cancel
+        <div className="sticky bottom-0 flex gap-2 border-t border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950 sm:p-6">
+          <Button variant="outline" onClick={onClose} className="flex-1 rounded-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            Close
           </Button>
-          <Button onClick={onClose} className="flex-1">
+          <Button onClick={onClose} className="flex-1 rounded-xl bg-violet-700 text-white hover:bg-violet-800">
             Done
           </Button>
         </div>

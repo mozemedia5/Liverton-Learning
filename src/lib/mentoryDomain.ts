@@ -1,11 +1,14 @@
 import type { MentoryGoal, MentoryGoalStatus, MentoryPriority, MentorySessionStatus, MentorshipStatus } from '@/types/mentory';
 
-export function validateMentorProfile(input: { displayName: string; headline: string; biography: string; expertise: string[]; experienceYears: number }): string | null {
+export function validateMentorProfile(input: { displayName: string; headline: string; biography: string; expertise: string[]; experienceYears: number; username?: string; mentoringMethods?: string[]; lessonsMade?: number; videosPosted?: number }): string | null {
   if (!input.displayName.trim() || input.displayName.length > 100) return 'Enter a display name (100 characters maximum).';
   if (!input.headline.trim() || input.headline.length > 140) return 'Enter a headline (140 characters maximum).';
   if (!input.biography.trim() || input.biography.length > 2000) return 'Enter a biography (2,000 characters maximum).';
   if (!Number.isInteger(input.experienceYears) || input.experienceYears < 0 || input.experienceYears > 60) return 'Experience must be between 0 and 60 years.';
   if (input.expertise.length > 12 || input.expertise.some(item => !item.trim() || item.length > 50)) return 'Add up to 12 expertise areas, each no longer than 50 characters.';
+  if (input.username && !/^[a-z0-9][a-z0-9._-]{4,29}$/i.test(input.username.replace(/^@+/, '').trim())) return 'Mentor usernames must be 5–30 characters and use letters, numbers, dots, underscores, or hyphens.';
+  if ((input.mentoringMethods?.length || 0) > 8 || input.mentoringMethods?.some(item => !item.trim() || item.length > 80)) return 'Choose up to 8 mentoring methods.';
+  if ([input.lessonsMade, input.videosPosted].some(value => value !== undefined && (!Number.isInteger(value) || value < 0 || value > 100000))) return 'Lesson and video totals must be between 0 and 100,000.';
   return null;
 }
 

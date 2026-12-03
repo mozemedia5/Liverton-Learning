@@ -8,16 +8,37 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { X, Mail, Calendar, School, Users, MapPin, Clock, Shield } from 'lucide-react';
+import { X, Mail, Calendar, School, Users, MapPin, Clock, Shield, GraduationCap, Phone } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { toast } from 'sonner';
 import type { UserProfile } from '@/types/chat';
+import type { MentorProfile } from '@/types/mentory';
 
 interface ViewUserProfileProps {
   userId?: string;
   profile?: UserProfile;
   onClose: () => void;
+}
+
+function mentorSocialHref(platform: string, value: string): string {
+  const input = value.trim();
+  if (/^https:\/\//i.test(input)) return input;
+  if (/^http:\/\//i.test(input)) return input.replace(/^http:/i, 'https:');
+  const handle = input.replace(/^@/, '').replace(/^\//, '');
+  if (!handle) return '';
+  if (platform === 'whatsapp') return /^\+?[\d\s()-]+$/.test(input) ? `https://wa.me/${input.replace(/\D/g, '')}` : `https://wa.me/${handle}`;
+  const urls: Record<string, string> = {
+    instagram: `https://instagram.com/${handle}`,
+    facebook: `https://facebook.com/${handle}`,
+    tiktok: `https://tiktok.com/@${handle}`,
+    youtube: `https://youtube.com/@${handle}`,
+    snapchat: `https://snapchat.com/add/${handle}`,
+    linkedin: `https://linkedin.com/in/${handle}`,
+    reddit: `https://reddit.com/user/${handle}`,
+    x: `https://x.com/${handle}`,
+  };
+  return urls[platform] || '';
 }
 
 /**
@@ -26,6 +47,7 @@ interface ViewUserProfileProps {
  */
 export function ViewUserProfile({ userId, profile: initialProfile, onClose }: ViewUserProfileProps) {
   const [profile, setProfile] = useState<UserProfile | null>(initialProfile || null);
+  const [mentorProfile, setMentorProfile] = useState<MentorProfile | null>(null);
   const [loading, setLoading] = useState(!initialProfile);
 
   useEffect(() => {
@@ -79,7 +101,17 @@ export function ViewUserProfile({ userId, profile: initialProfile, onClose }: Vi
     };
 
     fetchUserProfile();
-  }, [userId, onClose]);
+  }, [userId, onClose, initialProfile]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    getDoc(doc(db, 'mentoryProfiles', userId)).then(snapshot => {
+      if (!active) return;
+      setMentorProfile(snapshot.exists() && snapshot.data().isPublished === true ? { ...snapshot.data(), ownerId: snapshot.id } as MentorProfile : null);
+    }).catch(() => { if (active) setMentorProfile(null); });
+    return () => { active = false; };
+  }, [userId]);
 
   const getInitials = (name: string) => {
     return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
@@ -146,8 +178,8 @@ export function ViewUserProfile({ userId, profile: initialProfile, onClose }: Vi
           <div className="flex flex-col items-center mb-8">
             <div className="relative">
               <Avatar className="w-28 h-28 border-4 border-white dark:border-gray-800 shadow-xl">
-                {profile.avatar && (
-                  <AvatarImage src={profile.avatar} alt={profile.name} className="object-cover" />
+                {(profile.avatar || mentorProfile?.profileImageUrl) && (
+                  <AvatarImage src={profile.avatar || mentorProfile?.profileImageUrl || ''} alt={profile.name} className="object-cover" />
                 )}
                 <AvatarFallback className="bg-gradient-to-br from-blue-500 to-purple-500 text-white text-3xl font-bold">
                   {getInitials(profile.name)}
@@ -162,6 +194,7 @@ export function ViewUserProfile({ userId, profile: initialProfile, onClose }: Vi
               <Shield className="w-4 h-4" />
               {profile.role.replace('_', ' ')}
             </p>
+            {mentorProfile?.username && <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Mentor · @{mentorProfile.username.replace(/^@/, '')}</p>}
             {profile.status && (
               <p className="text-sm text-gray-600 dark:text-gray-400 mt-2 italic">
                 "{profile.status}"
@@ -176,6 +209,21 @@ export function ViewUserProfile({ userId, profile: initialProfile, onClose }: Vi
               <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
                 <p className="text-sm text-gray-700 dark:text-gray-300">{profile.bio}</p>
               </div>
+            )}
+
+            {mentorProfile && (
+              <section className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-[#f2f7f1] via-white to-[#f5f1fb] p-4 dark:border-slate-700 dark:from-slate-800 dark:via-slate-900 dark:to-[#252033]">
+                <div className="flex items-center gap-2"><GraduationCap className="h-5 w-5 text-emerald-700 dark:text-emerald-300"/><h4 className="font-bold text-slate-900 dark:text-white">Mentor profile</h4></div>
+                <p className="mt-2 text-sm font-semibold text-slate-800 dark:text-slate-100">{mentorProfile.headline}</p>
+                <p className="mt-2 line-clamp-4 whitespace-pre-line text-xs leading-5 text-slate-600 dark:text-slate-300">{mentorProfile.biography}</p>
+                {mentorProfile.expertise?.length > 0 && <><p className="mt-4 text-[10px] font-bold uppercase tracking-wider text-slate-500">Mentoring focus</p><div className="mt-2 flex flex-wrap gap-1.5">{mentorProfile.expertise.slice(0, 8).map(topic => <span key={topic} className="rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-700 shadow-sm dark:bg-slate-950 dark:text-slate-200">{topic}</span>)}</div></>}
+                <div className="mt-4 grid grid-cols-3 gap-2 text-center"><div className="rounded-xl bg-white/80 p-2 dark:bg-slate-950/70"><strong className="block text-sm">{Number(mentorProfile.followerCount || 0)}</strong><span className="text-[9px] text-slate-500">Followers</span></div><div className="rounded-xl bg-white/80 p-2 dark:bg-slate-950/70"><strong className="block text-sm">{Number(mentorProfile.lessonsMade || 0)}</strong><span className="text-[9px] text-slate-500">Lessons</span></div><div className="rounded-xl bg-white/80 p-2 dark:bg-slate-950/70"><strong className="block text-sm">{Number(mentorProfile.videosPosted || 0)}</strong><span className="text-[9px] text-slate-500">Videos</span></div></div>
+                {mentorProfile.mentoringMethods?.length ? <p className="mt-3 text-xs leading-5 text-slate-600 dark:text-slate-300"><strong className="text-slate-800 dark:text-slate-100">Ways to learn: </strong>{mentorProfile.mentoringMethods.slice(0, 4).join(' · ')}</p> : null}
+                {mentorProfile.targetAudience?.length ? <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300"><strong className="text-slate-800 dark:text-slate-100">Supports: </strong>{mentorProfile.targetAudience.slice(0, 6).join(' · ')}</p> : null}
+                <div className="mt-3 flex flex-wrap gap-2">{mentorProfile.location && <span className="inline-flex items-center gap-1 text-[10px] text-slate-500"><MapPin size={12}/>{mentorProfile.location}</span>}{typeof mentorProfile.experienceYears === 'number' && <span className="text-[10px] text-slate-500">{mentorProfile.experienceYears} years' experience</span>}</div>
+                {mentorProfile.phoneNumber && <a href={`tel:${mentorProfile.phoneNumber.replace(/[^+\d]/g, '')}`} className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-emerald-800 dark:border-slate-700 dark:bg-slate-950 dark:text-emerald-200"><Phone size={13}/>Call mentor</a>}
+                {Object.entries(mentorProfile.socialLinks || {}).some(([, value]) => Boolean(value?.trim())) || mentorProfile.additionalLinks?.length ? <div className="mt-3 flex flex-wrap gap-2">{Object.entries(mentorProfile.socialLinks || {}).filter(([, value]) => Boolean(value?.trim())).map(([platform, value]) => { const href = mentorSocialHref(platform, value || ''); return href ? <a key={platform} href={href} target="_blank" rel="noreferrer" className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold capitalize text-slate-700 hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">{platform}</a> : null; })}{mentorProfile.additionalLinks?.map(link => /^https:\/\//i.test(link.url) ? <a key={`${link.label}:${link.url}`} href={link.url} target="_blank" rel="noreferrer" className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-700 hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">{link.label}</a> : null)}</div> : null}
+              </section>
             )}
 
             {/* Email - Show conditionally */}

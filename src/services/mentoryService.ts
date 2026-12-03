@@ -1,7 +1,7 @@
-import { addDoc, collection, doc, getDoc, getDocs, limit, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, limit, query, runTransaction, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { getOrCreateChat } from '@/services/chatService';
-import type { MentorProfile, MentorRequest, Mentorship } from '@/types/mentory';
+import type { MentorFollow, MentorProfile, MentorRequest, Mentorship } from '@/types/mentory';
 import { canTransitionRequest, canTransitionMentorship, validateMentorProfile, validateRequest } from '@/lib/mentoryDomain';
 
 const col = (name: string) => collection(db, name);
@@ -15,9 +15,79 @@ export async function listMentorProfiles(): Promise<MentorProfile[]> {
 export async function getMyMentorProfile(uid: string): Promise<MentorProfile | null> {
   requireUser(uid); const snap = await getDoc(doc(db, 'mentoryProfiles', uid)); return snap.exists() ? snap.data() as MentorProfile : null;
 }
+export async function getMentorProfile(ownerId: string): Promise<MentorProfile | null> {
+  const snap = await getDoc(doc(db, 'mentoryProfiles', ownerId));
+  if (!snap.exists()) return null;
+  const profile = { ...snap.data(), ownerId: snap.id } as MentorProfile;
+  return profile.isPublished || auth.currentUser?.uid === ownerId ? profile : null;
+}
+export async function isMentorUsernameAvailable(rawUsername: string, uid: string): Promise<boolean> {
+  requireUser(uid);
+  const username = rawUsername.trim().replace(/^@+/, '').toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]{4,29}$/.test(username)) return false;
+  const claim = await getDoc(doc(db, 'mentoryUsernames', username));
+  return !claim.exists() || claim.data().ownerId === uid;
+}
 export async function saveMentorProfile(uid: string, data: MentorProfile): Promise<void> {
   requireUser(uid); const error = validateMentorProfile(data); if (error) throw new Error(error);
-  await setDoc(doc(db, 'mentoryProfiles', uid), { ...data, ownerId: uid, updatedAt: serverTimestamp(), ...(data.createdAt ? {} : { createdAt: serverTimestamp() }) });
+  const username = (data.username || '').trim().replace(/^@+/, '').toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]{4,29}$/.test(username)) throw new Error('Mentor usernames must be 5–30 characters and use letters, numbers, dots, underscores, or hyphens.');
+  const profileRef = doc(db, 'mentoryProfiles', uid);
+  const claimRef = doc(db, 'mentoryUsernames', username);
+  await runTransaction(db, async transaction => {
+    const [existingProfile, newClaim] = await Promise.all([transaction.get(profileRef), transaction.get(claimRef)]);
+    const previousUsername = String(existingProfile.data()?.usernameLower || existingProfile.data()?.username || '').toLowerCase();
+    const previousClaimRef = previousUsername && previousUsername !== username ? doc(db, 'mentoryUsernames', previousUsername) : null;
+    const previousClaim = previousClaimRef ? await transaction.get(previousClaimRef) : null;
+    if (newClaim.exists() && newClaim.data().ownerId !== uid) throw new Error('That mentor username is not available. Please choose another one.');
+    if (previousClaimRef && previousClaim?.exists() && previousClaim.data()?.ownerId === uid) transaction.delete(previousClaimRef);
+    transaction.set(claimRef, { ownerId: uid, username, updatedAt: serverTimestamp() });
+    transaction.set(profileRef, {
+      ...data, ownerId: uid, username, usernameLower: username,
+      followerCount: Number(existingProfile.data()?.followerCount ?? data.followerCount ?? 0),
+      updatedAt: serverTimestamp(),
+      ...(existingProfile.exists() ? {} : { createdAt: serverTimestamp() }),
+    });
+  });
+}
+export async function listMyMentorFollows(uid: string): Promise<MentorFollow[]> {
+  requireUser(uid);
+  return toItems<MentorFollow>(await getDocs(query(col('mentoryFollows'), where('followerId', '==', uid), limit(500))));
+}
+export async function toggleMentorFollow(uid: string, mentorId: string): Promise<boolean> {
+  requireUser(uid);
+  if (uid === mentorId) throw new Error('You cannot follow your own mentor profile.');
+  const followRef = doc(db, 'mentoryFollows', `${uid}__${mentorId}`);
+  const profileRef = doc(db, 'mentoryProfiles', mentorId);
+  return runTransaction(db, async transaction => {
+    const [follow, profile] = await Promise.all([transaction.get(followRef), transaction.get(profileRef)]);
+    if (!profile.exists() || profile.data().isPublished !== true) throw new Error('This mentor profile is not available.');
+    const count = Math.max(0, Number(profile.data().followerCount || 0));
+    if (follow.exists()) {
+      transaction.delete(followRef);
+      transaction.update(profileRef, { followerCount: Math.max(0, count - 1), updatedAt: serverTimestamp() });
+      return false;
+    }
+    transaction.set(followRef, { followerId: uid, mentorId, notificationsEnabled: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    transaction.update(profileRef, { followerCount: count + 1, updatedAt: serverTimestamp() });
+    return true;
+  });
+}
+export async function setMentorNotifications(uid: string, mentorId: string, enabled: boolean): Promise<void> {
+  requireUser(uid);
+  if (uid === mentorId) throw new Error('You cannot subscribe to your own mentor updates.');
+  const followRef = doc(db, 'mentoryFollows', `${uid}__${mentorId}`);
+  const profileRef = doc(db, 'mentoryProfiles', mentorId);
+  await runTransaction(db, async transaction => {
+    const [follow, profile] = await Promise.all([transaction.get(followRef), transaction.get(profileRef)]);
+    if (!profile.exists() || profile.data().isPublished !== true) throw new Error('This mentor profile is not available.');
+    if (follow.exists()) {
+      transaction.update(followRef, { notificationsEnabled: enabled, updatedAt: serverTimestamp() });
+    } else if (enabled) {
+      transaction.set(followRef, { followerId: uid, mentorId, notificationsEnabled: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      transaction.update(profileRef, { followerCount: Math.max(0, Number(profile.data().followerCount || 0)) + 1, updatedAt: serverTimestamp() });
+    }
+  });
 }
 export async function listRequests(uid: string): Promise<MentorRequest[]> {
   requireUser(uid);

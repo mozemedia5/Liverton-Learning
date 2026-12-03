@@ -7,12 +7,14 @@ export type MentoryGoalStatus = 'not_started' | 'in_progress' | 'completed';
 export type MentoryTaskStatus = 'open' | 'in_progress' | 'completed';
 export type MentoryPriority = 'low' | 'normal' | 'high';
 export type MentorySessionStatus = 'scheduled' | 'completed' | 'cancelled' | 'missed';
-export type MentorySocialPlatform = 'tiktok' | 'snapchat' | 'instagram' | 'facebook' | 'linkedin' | 'reddit' | 'youtube' | 'x' | 'whatsapp';
+export type MentorySocialPlatform = 'tiktok' | 'snapchat' | 'instagram' | 'facebook' | 'linkedin' | 'reddit' | 'youtube' | 'x' | 'whatsapp' | 'website';
 export type MentorySocialLinks = Partial<Record<MentorySocialPlatform, string>>;
 
 export interface MentorProfile {
   ownerId: string;
   displayName: string;
+  username?: string;
+  usernameLower?: string;
   role: UserRole;
   headline: string;
   biography: string;
@@ -21,6 +23,10 @@ export interface MentorProfile {
   languages: string[];
   experienceYears: number;
   formats: MentoryFormat[];
+  mentoringMethods?: string[];
+  lessonsMade?: number;
+  videosPosted?: number;
+  followerCount?: number;
   location?: string;
   /** Optional public-facing profile information. Older Firestore documents remain valid. */
   profileImageUrl?: string;
@@ -28,9 +34,19 @@ export interface MentorProfile {
   phoneNumber?: string;
   whatsappUsername?: string;
   socialLinks?: MentorySocialLinks;
+  additionalLinks?: Array<{ label: string; url: string }>;
   targetAudience?: string[];
   region?: string;
   isPublished: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface MentorFollow {
+  id: string;
+  followerId: string;
+  mentorId: string;
+  notificationsEnabled: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

@@ -591,6 +591,12 @@ service cloud.firestore {
         request.resource.data.biography is string && request.resource.data.biography.size() <= 2000 &&
         request.resource.data.expertise is list && request.resource.data.expertise.size() <= 12 &&
         request.resource.data.isPublished is bool &&
+        (!('username' in request.resource.data) || (request.resource.data.username is string && request.resource.data.username.size() >= 5 && request.resource.data.username.size() <= 30)) &&
+        (!('usernameLower' in request.resource.data) || request.resource.data.usernameLower is string) &&
+        (!('mentoringMethods' in request.resource.data) || (request.resource.data.mentoringMethods is list && request.resource.data.mentoringMethods.size() <= 8)) &&
+        (!('lessonsMade' in request.resource.data) || (request.resource.data.lessonsMade is int && request.resource.data.lessonsMade >= 0)) &&
+        (!('videosPosted' in request.resource.data) || (request.resource.data.videosPosted is int && request.resource.data.videosPosted >= 0)) &&
+        (!('followerCount' in request.resource.data) || request.resource.data.followerCount == 0) &&
         (!('targetAudience' in request.resource.data) || (request.resource.data.targetAudience is list && request.resource.data.targetAudience.size() <= 12)) &&
         (!('socialLinks' in request.resource.data) || request.resource.data.socialLinks is map) &&
         (!('profileImageUrl' in request.resource.data) || request.resource.data.profileImageUrl is string) &&
@@ -603,13 +609,53 @@ service cloud.firestore {
         request.resource.data.headline.size() <= 140 && request.resource.data.biography is string &&
         request.resource.data.biography.size() <= 2000 && request.resource.data.expertise is list &&
         request.resource.data.expertise.size() <= 12 && request.resource.data.isPublished is bool &&
+        request.resource.data.get('followerCount', 0) == resource.data.get('followerCount', 0) &&
+        (!('username' in request.resource.data) || (request.resource.data.username is string && request.resource.data.username.size() >= 5 && request.resource.data.username.size() <= 30)) &&
+        (!('usernameLower' in request.resource.data) || request.resource.data.usernameLower is string) &&
+        (!('mentoringMethods' in request.resource.data) || (request.resource.data.mentoringMethods is list && request.resource.data.mentoringMethods.size() <= 8)) &&
+        (!('lessonsMade' in request.resource.data) || (request.resource.data.lessonsMade is int && request.resource.data.lessonsMade >= 0)) &&
+        (!('videosPosted' in request.resource.data) || (request.resource.data.videosPosted is int && request.resource.data.videosPosted >= 0)) &&
         (!('targetAudience' in request.resource.data) || (request.resource.data.targetAudience is list && request.resource.data.targetAudience.size() <= 12)) &&
         (!('socialLinks' in request.resource.data) || request.resource.data.socialLinks is map) &&
         (!('profileImageUrl' in request.resource.data) || request.resource.data.profileImageUrl is string) &&
         (!('wallpaperUrl' in request.resource.data) || request.resource.data.wallpaperUrl is string) &&
         (!('phoneNumber' in request.resource.data) || request.resource.data.phoneNumber is string) &&
         (!('whatsappUsername' in request.resource.data) || request.resource.data.whatsappUsername is string);
+      // Followers can only change the public counter in the same transaction as
+      // creating or removing their own private follow record.
+      allow update: if isAuthenticated() && uid != currentUserId() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followerCount', 'updatedAt']) &&
+        request.resource.data.ownerId == resource.data.ownerId &&
+        ((request.resource.data.followerCount == resource.data.get('followerCount', 0) + 1 &&
+          !exists(/databases/$(database)/documents/mentoryFollows/$(currentUserId() + '__' + uid)) &&
+          existsAfter(/databases/$(database)/documents/mentoryFollows/$(currentUserId() + '__' + uid))) ||
+         (request.resource.data.followerCount == resource.data.get('followerCount', 0) - 1 &&
+          resource.data.get('followerCount', 0) > 0 &&
+          exists(/databases/$(database)/documents/mentoryFollows/$(currentUserId() + '__' + uid)) &&
+          !existsAfter(/databases/$(database)/documents/mentoryFollows/$(currentUserId() + '__' + uid))));
       allow delete: if isAuthenticated() && uid == currentUserId();
+    }
+    match /mentoryUsernames/{username} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.ownerId == currentUserId() &&
+        request.resource.data.username == username && username.matches('^[a-z0-9][a-z0-9._-]{4,29}$') &&
+        !exists(/databases/$(database)/documents/mentoryUsernames/$(username));
+      allow update: if isAuthenticated() && resource.data.ownerId == currentUserId() &&
+        request.resource.data.ownerId == currentUserId() && request.resource.data.username == username;
+      allow delete: if isAuthenticated() && resource.data.ownerId == currentUserId();
+    }
+    match /mentoryFollows/{followId} {
+      allow read: if isAuthenticated() &&
+        (resource.data.followerId == currentUserId() || resource.data.mentorId == currentUserId());
+      allow create: if isAuthenticated() && followId == currentUserId() + '__' + request.resource.data.mentorId &&
+        request.resource.data.followerId == currentUserId() && request.resource.data.mentorId != currentUserId() &&
+        request.resource.data.notificationsEnabled is bool &&
+        get(/databases/$(database)/documents/mentoryProfiles/$(request.resource.data.mentorId)).data.isPublished == true;
+      allow update: if isAuthenticated() && resource.data.followerId == currentUserId() &&
+        request.resource.data.followerId == currentUserId() && request.resource.data.mentorId == resource.data.mentorId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notificationsEnabled', 'updatedAt']) &&
+        request.resource.data.notificationsEnabled is bool;
+      allow delete: if isAuthenticated() && resource.data.followerId == currentUserId();
     }
     match /mentoryRequests/{requestId} {
       allow read: if isAuthenticated() && (resource.data.menteeId == currentUserId() || resource.data.mentorId == currentUserId());
