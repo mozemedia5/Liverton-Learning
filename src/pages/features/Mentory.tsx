@@ -200,7 +200,7 @@ function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubm
         .catch(() => { if (active) setUsernameState('error'); });
     }, 350);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [draft.username, userId, usernameRetry]);
+  }, [draft.username, userId, profile, usernameRetry]);
   useEffect(() => {
     if (view !== 'form') return;
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
