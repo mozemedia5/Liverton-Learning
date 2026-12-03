@@ -8,7 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { sendEmailVerification } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { toast } from 'sonner';
-import { getAuthErrorMessage, getDashboardRoute, getRoleLabel } from '@/lib/authNavigation';
+import { getAuthErrorMessage, getDashboardRoute } from '@/lib/authNavigation';
 import '../auth.css';
 
 export default function Register() {
@@ -39,8 +39,6 @@ export default function Register() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Map legacy database role keys to inclusive public-facing labels.
-  const roleLabel = getRoleLabel(role);
   const organizationTypes = [
     'Early-childhood centre', 'Primary or secondary school', 'College or university',
     'TVET or vocational institute', 'Adult or continuing education provider',
@@ -52,48 +50,6 @@ export default function Register() {
     'Book supplier, distributor, printer, or equipment maker', 'Employer or apprenticeship provider',
     'Other education organization',
   ];
-
-  // Get a role-specific dynamic description/tagline for registration
-  const getRoleDescription = () => {
-    const label = (
-      <span className="font-semibold text-gray-800 dark:text-gray-200">
-        {roleLabel}
-      </span>
-    );
-
-    switch (role) {
-      case 'student':
-        return (
-          <>
-            Begin your journey of learning and discovery as a {label}
-          </>
-        );
-      case 'teacher':
-        return (
-          <>
-            Share knowledge, inspire minds, and manage courses as an {label}
-          </>
-        );
-      case 'school_admin':
-        return (
-          <>
-            Represent your organization, manage learning programs, and connect your community as an {label}
-          </>
-        );
-      case 'parent':
-        return (
-          <>
-            Monitor your child's activities and track their learning progress as a {label}
-          </>
-        );
-      default:
-        return (
-          <>
-            Begin your journey of learning and discovery as a {label}
-          </>
-        );
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -180,37 +136,31 @@ export default function Register() {
 
   return (
     <main className="auth-screen auth-login auth-signup">
-      <div className="auth-login-content">
-        {/* Dismiss Button */}
-        <button
-          onClick={() => navigate('/')}
-          className="auth-close absolute top-6 right-6 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
-          aria-label="Close"
-        >
-          <X className="w-6 h-6" />
-        </button>
+      <button
+        onClick={() => navigate('/')}
+        className="auth-close absolute top-6 right-6 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+        aria-label="Close"
+      >
+        <X className="w-6 h-6" />
+      </button>
 
+      <section className="auth-login-content" aria-labelledby="signup-title">
         <div className="auth-login-inner flex flex-col items-center">
-          {/* Brand Logo Container */}
-          <div className="auth-brand-mark flex items-center justify-center mb-3">
+          <div className="auth-brand-mark flex items-center justify-center">
             <img
               src="/golearn-icon.png"
-              alt="Liverton Logo"
-              className="w-full h-full object-cover"
+              alt=""
+              aria-hidden="true"
+              className="w-full h-full object-contain"
             />
           </div>
+          <img src="/golearn-wordmark.png" alt="GoLearn" className="auth-wordmark-image" />
 
-          {/* App Title */}
-          <h2 className="auth-wordmark">
-            LIVERTON
-          </h2>
-
-          {/* Form Heading */}
-          <h1 className="auth-heading text-3xl font-bold text-gray-900 dark:text-white mb-1">
-            Join Liverton
+          <h1 id="signup-title" className="auth-heading text-3xl font-bold text-gray-900 dark:text-white mb-1">
+            Create your account
           </h1>
           <p className="auth-subcopy text-sm text-gray-500 dark:text-gray-400 mb-8 text-center max-w-[90%] leading-relaxed">
-            {getRoleDescription()}
+            Create an account to continue your learning journey.
           </p>
 
           {/* Signup Form */}
@@ -400,7 +350,7 @@ export default function Register() {
             </p>
           </div>
         </div>
-      </div>
+      </section>
     </main>
   );
 }
