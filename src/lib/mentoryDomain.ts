@@ -12,6 +12,19 @@ export function validateMentorProfile(input: { displayName: string; headline: st
   return null;
 }
 
+export function normalizeMentorUsername(raw: string): string {
+  return raw.trim().replace(/^@+/, '').toLowerCase();
+}
+
+export function isValidMentorUsername(raw: string): boolean {
+  return /^[a-z0-9][a-z0-9._-]{4,29}$/.test(normalizeMentorUsername(raw));
+}
+
+export function isMentorUsernameAvailableForUser(currentUserId: string, claimOwnerId: string | null, profileOwnerIds: string[]): boolean {
+  if (claimOwnerId !== null && claimOwnerId !== currentUserId) return false;
+  return profileOwnerIds.every(ownerId => ownerId === currentUserId);
+}
+
 export function validateRequest(input: { objectives: string; expectations: string; relevantBackground: string; message: string }): string | null {
   if (input.objectives.trim().length < 10 || input.objectives.length > 1200) return 'Objectives must be 10–1,200 characters.';
   if (input.expectations.length > 1200 || input.relevantBackground.length > 1200 || input.message.length > 1000) return 'One of the request fields is too long.';

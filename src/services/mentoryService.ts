@@ -2,7 +2,7 @@ import { addDoc, collection, doc, getDoc, getDocs, limit, query, runTransaction,
 import { auth, db } from '@/lib/firebase';
 import { getOrCreateChat } from '@/services/chatService';
 import type { MentorFollow, MentorProfile, MentorRequest, Mentorship } from '@/types/mentory';
-import { canTransitionRequest, canTransitionMentorship, validateMentorProfile, validateRequest } from '@/lib/mentoryDomain';
+import { canTransitionRequest, canTransitionMentorship, isMentorUsernameAvailableForUser, isValidMentorUsername, normalizeMentorUsername, validateMentorProfile, validateRequest } from '@/lib/mentoryDomain';
 
 const col = (name: string) => collection(db, name);
 const toItems = <T,>(snap: { docs: Array<{ id: string; data: () => Record<string, unknown> }> }): T[] => snap.docs.map(d => ({ id: d.id, ...d.data() }) as T);
@@ -21,22 +21,34 @@ export async function getMentorProfile(ownerId: string): Promise<MentorProfile |
   const profile = { ...snap.data(), ownerId: snap.id } as MentorProfile;
   return profile.isPublished || auth.currentUser?.uid === ownerId ? profile : null;
 }
+async function findPublishedMentorUsernameOwners(username: string): Promise<string[]> {
+  const [byNormalizedUsername, byLegacyUsername] = await Promise.all([
+    getDocs(query(col('mentoryProfiles'), where('usernameLower', '==', username), where('isPublished', '==', true), limit(2))),
+    getDocs(query(col('mentoryProfiles'), where('username', '==', username), where('isPublished', '==', true), limit(2))),
+  ]);
+  return [...new Set([...byNormalizedUsername.docs, ...byLegacyUsername.docs].map(profile => profile.id))];
+}
 export async function isMentorUsernameAvailable(rawUsername: string, uid: string): Promise<boolean> {
   requireUser(uid);
-  const username = rawUsername.trim().replace(/^@+/, '').toLowerCase();
-  if (!/^[a-z0-9][a-z0-9._-]{4,29}$/.test(username)) return false;
+  const username = normalizeMentorUsername(rawUsername);
+  if (!isValidMentorUsername(username)) return false;
   const claim = await getDoc(doc(db, 'mentoryUsernames', username));
-  return !claim.exists() || claim.data().ownerId === uid;
+  const claimOwnerId = claim.exists() ? String(claim.data().ownerId || '') : null;
+  if (claimOwnerId !== null && claimOwnerId !== uid) return false;
+  const legacyOwners = await findPublishedMentorUsernameOwners(username);
+  return isMentorUsernameAvailableForUser(uid, claimOwnerId, legacyOwners);
 }
 export async function saveMentorProfile(uid: string, data: MentorProfile): Promise<void> {
   requireUser(uid); const error = validateMentorProfile(data); if (error) throw new Error(error);
-  const username = (data.username || '').trim().replace(/^@+/, '').toLowerCase();
-  if (!/^[a-z0-9][a-z0-9._-]{4,29}$/.test(username)) throw new Error('Mentor usernames must be 5–30 characters and use letters, numbers, dots, underscores, or hyphens.');
+  const username = normalizeMentorUsername(data.username || '');
+  if (!isValidMentorUsername(username)) throw new Error('Mentor usernames must be 5–30 characters and use letters, numbers, dots, underscores, or hyphens.');
+  const legacyOwners = await findPublishedMentorUsernameOwners(username);
+  if (legacyOwners.some(ownerId => ownerId !== uid)) throw new Error('That mentor username is not available. Please choose another one.');
   const profileRef = doc(db, 'mentoryProfiles', uid);
   const claimRef = doc(db, 'mentoryUsernames', username);
   await runTransaction(db, async transaction => {
     const [existingProfile, newClaim] = await Promise.all([transaction.get(profileRef), transaction.get(claimRef)]);
-    const previousUsername = String(existingProfile.data()?.usernameLower || existingProfile.data()?.username || '').toLowerCase();
+    const previousUsername = normalizeMentorUsername(String(existingProfile.data()?.usernameLower || existingProfile.data()?.username || ''));
     const previousClaimRef = previousUsername && previousUsername !== username ? doc(db, 'mentoryUsernames', previousUsername) : null;
     const previousClaim = previousClaimRef ? await transaction.get(previousClaimRef) : null;
     if (newClaim.exists() && newClaim.data().ownerId !== uid) throw new Error('That mentor username is not available. Please choose another one.');
