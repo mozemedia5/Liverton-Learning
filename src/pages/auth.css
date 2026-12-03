@@ -23,7 +23,7 @@
 .auth-card-content { padding: 36px !important; }
 .auth-close { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #f2f1ed; transition: transform .18s cubic-bezier(.23,1,.32,1), background .18s ease; }
 .auth-close:hover { transform: rotate(8deg); background: #e7e5df; }
-.auth-brand-mark { width: 66px; height: 66px; padding: 0 !important; border: 0 !important; border-radius: 21px !important; background: #050505 !important; box-shadow: 0 14px 28px rgba(93, 40, 150, .22) !important; }
+.auth-brand-mark { width: 66px; height: 66px; padding: 0 !important; border: 0 !important; border-radius: 21px !important; background: transparent !important; box-shadow: none !important; }
 .auth-brand-mark img { width: 100%; height: 100%; object-fit: cover; }
 .auth-wordmark { margin: 13px 0 28px !important; color: #8f1de8 !important; font-family: 'Space Grotesk', sans-serif; font-size: 12px !important; letter-spacing: .24em !important; }
 .auth-heading { font-family: 'Space Grotesk', sans-serif; letter-spacing: -.055em; }

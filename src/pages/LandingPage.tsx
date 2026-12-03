@@ -1,206 +1,60 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  ArrowRight,
-  BookOpen,
-  Check,
-  ChevronDown,
-  Compass,
-  GraduationCap,
-  Heart,
-  Lock,
-  Menu,
-  MessageCircle,
-  Moon,
-  Play,
-  School,
-  Sparkles,
-  Sun,
-  UserCircle,
-  Users,
-  X,
-} from 'lucide-react';
+import { ArrowDownRight, ArrowRight, BriefcaseBusiness, HeartHandshake, Menu, MessageCircle, Moon, Search, Sparkles, Sun, Users, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import AskHannaIcon from '@/components/AskHannaIcon';
 import './landing.css';
-import './auth.css';
 
-type Role = 'student' | 'educator';
-
-const roleContent: Record<Role, { label: string; title: string; body: string; stat: string; statLabel: string }> = {
-  student: {
-    label: 'For learners',
-    title: 'Find your people. Build your next chapter.',
-    body: 'Explore learning paths, join live teams, and turn every small win into momentum you can feel.',
-    stat: '84%',
-    statLabel: 'average progress this week',
-  },
-  educator: {
-    label: 'For educators',
-    title: 'Teach with more room to make an impact.',
-    body: 'Bring collaborators together, share resources, and help every project move forward.',
-    stat: '4.9/5',
-    statLabel: 'creator satisfaction score',
-  },
-};
-
-const imageSources = [
-  'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1200&q=85',
-  'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=900&q=85',
-  'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=900&q=85',
+type Pillar = { name: string; eyebrow: string; description: string; route: string; image: string; imageAlt: string; tone: string; icon: typeof HeartHandshake; terms: string };
+const pillars: Pillar[] = [
+  { name: 'Mentory', eyebrow: 'Human guidance', description: 'Find a mentor, set shared goals, and keep the conversation moving in a private workspace.', route: '/mentory', image: '/images/golearn-mentory.webp', imageAlt: 'Learners working together around a laptop', tone: 'mentory', icon: HeartHandshake, terms: 'mentor mentoring guidance goals people' },
+  { name: 'Hanna', eyebrow: 'Your AI learning partner', description: 'Ask questions, shape ideas, and plan your next step with a dedicated AI conversation.', route: '/features/hanna-ai', image: '/images/golearn-learning.webp', imageAlt: 'Students learning together in a classroom', tone: 'hanna', icon: Sparkles, terms: 'hanna ai study writing planning assistant' },
+  { name: 'Projects', eyebrow: 'Ideas into action', description: 'Organize a team, plan tasks, and build something real together.', route: '/features/liv-teams', image: '/images/golearn-community.webp', imageAlt: 'Learners sharing ideas in a university library', tone: 'projects', icon: BriefcaseBusiness, terms: 'projects build make tasks collaboration team' },
+  { name: 'Liv Fund', eyebrow: 'Opportunity for impact', description: 'Discover project-linked campaigns and support promising work through Liv Fund.', route: '/features/liv-fund', image: '/images/golearn-mentory.webp', imageAlt: 'A group of people collaborating on a shared idea', tone: 'fund', icon: Sparkles, terms: 'liv fund funding campaign contribute opportunity impact' },
 ];
-
-function Logo() {
-  return (
-    <span className="liverton-logo" aria-label="Liverton">
-      <span className="liverton-logo-mark"><img src="/golearn-icon.png" alt="" /></span>
-      <span className="liverton-logo-wordmark">liverton <span className="liverton-logo-learning">learning</span><span className="liverton-logo-dot">.</span></span>
-    </span>
-  );
-}
-
+const chat = { name: 'Chat System', description: 'Talk directly with another person or keep a group conversation going. Human messages stay in their own space, separate from Hanna AI.', route: '/chat', image: '/images/golearn-community.webp', imageAlt: 'People working together in a learning community' };
+const links = [...pillars.map(p => ({ name: p.name, description: p.description, route: p.route, terms: `${p.name} ${p.description} ${p.terms}` })), { name: chat.name, description: chat.description, route: chat.route, terms: 'chat message people direct group conversation human' }, { name: 'Liv Teams', description: 'The collaboration system behind project spaces, team chat, tasks, and shared progress.', route: '/features/liv-teams', terms: 'liv teams collaboration teamwork project workspace' }];
+function Brand() { return <span className="golearn-brand"><img src="/golearn-wordmark.png" alt="GoLearn" width="148" height="58" /></span>; }
 export default function LandingPage() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [role, setRole] = useState<Role>('student');
-  const [showVideo, setShowVideo] = useState(false);
-  const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
-  const [heroWord, setHeroWord] = useState('future');
-  const [heroWordPhase, setHeroWordPhase] = useState<'hold' | 'delete' | 'write'>('hold');
-  const heroWords = ['future', 'ideas', 'confidence', 'community', 'impact'];
-  const content = roleContent[role];
-
-  useEffect(() => {
-    let wordIndex = 0;
-    let cycleTimer: number | undefined;
-    const cycle = () => {
-      setHeroWordPhase('delete');
-      window.setTimeout(() => {
-        wordIndex = (wordIndex + 1) % heroWords.length;
-        setHeroWord(heroWords[wordIndex]);
-        setHeroWordPhase('write');
-      }, 360);
-      cycleTimer = window.setTimeout(() => {
-        setHeroWordPhase('hold');
-        cycle();
-      }, 3200);
-    };
-    cycleTimer = window.setTimeout(cycle, 2600);
-    return () => { if (cycleTimer) window.clearTimeout(cycleTimer); };
-  }, []);
-
-  useEffect(() => {
-    document.title = 'Liverton — Learn together. Go further.';
-  }, []);
-
-  const go = (path: string) => {
-    setMenuOpen(false);
-    if (!isAuthenticated && path.startsWith('/features')) {
-      navigate('/login', { state: { from: path } });
-      return;
-    }
-    navigate(path);
+  const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const term = search.trim().toLowerCase();
+  const results = useMemo(() => term ? links.filter(item => item.terms.toLowerCase().includes(term)).slice(0, 5) : [], [term]);
+  const go = (route: string) => {
+    setMenuOpen(false); setSearchOpen(false);
+    const protectedRoute = route.startsWith('/features') || route === '/mentory' || route === '/chat';
+    navigate(!isAuthenticated && protectedRoute ? '/login' : route, !isAuthenticated && protectedRoute ? { state: { from: route } } : undefined);
   };
-
-  const scrollTo = (id: string) => {
-    setMenuOpen(false);
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  return (
-    <div className="liverton-home">
-      <nav className="home-nav">
-        <button className="home-brand" onClick={() => scrollTo('top')}><Logo /></button>
-        <div className={`home-nav-links ${menuOpen ? 'is-open' : ''}`}>
-          <button onClick={() => scrollTo('why-liverton')}>Why Liverton</button>
-          <button onClick={() => scrollTo('ecosystem')}>Explore</button>
-          <button onClick={() => scrollTo('stories')}>Stories</button>
-          <button className="nav-theme" onClick={toggleTheme} aria-pressed={theme === 'dark'} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-          <button className="nav-login" onClick={() => navigate('/login')}>Log in</button>
-          <button className="nav-cta" onClick={() => navigate('/get-started')}>Get started <ArrowRight size={16} /></button>
-        </div>
-        <button className="nav-menu" aria-label="Open navigation" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X /> : <Menu />}</button>
-      </nav>
-
-      <main id="top">
-        <section className="home-hero">
-          <div className="hero-copy">
-            <div className="eyebrow"><span className="eyebrow-spark">✦</span> One home for every learning journey</div>
-            <h1>Make room for<br /><em className={`hero-word hero-word-${heroWordPhase}`}>{heroWord}.</em></h1>
-            <p className="hero-lede">Liverton brings learning, collaboration, and opportunity into one beautifully simple workspace.</p>
-            <div className="hero-actions">
-              <button className="primary-cta" onClick={() => navigate('/get-started')}>Start your journey <ArrowRight size={18} /></button>
-              <button className="secondary-cta" onClick={() => setShowVideo(true)}><span className="play-chip"><Play size={13} fill="currentColor" /></span> Watch the story</button>
-            </div>
-            <div className="hero-proof"><div className="proof-avatars"><span>AM</span><span>JD</span><span>SK</span><span>LV</span></div><div><div className="proof-stars">★★★★★</div><small>Loved by learners, educators & teams</small></div></div>
-          </div>
-          <div className="hero-visual" aria-label="Liverton learning community preview">
-            <div className="hero-sun" />
-            <div className="hero-image-card hero-image-main"><img src={imageSources[0]} alt="Students learning together in a bright classroom" /><div className="image-caption"><span>Learning looks better together.</span><strong>01 / 03</strong></div></div>
-            <div className="hero-float-card hero-float-streak"><Sparkles size={16} /><strong>7 day<br />streak</strong><span>Keep going</span></div>
-            <div className="hero-float-card hero-float-rate"><Heart size={16} fill="currentColor" /><strong>4.9</strong><span>community rating</span></div><div className="hero-flying-note flying-note-one">Learn together <span>✦</span></div><div className="hero-flying-note flying-note-two">Build what matters <span>↗</span></div>
-            <div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" />
-          </div>
-        </section>
-
-        <section className="trust-strip"><span>Built for the people moving learning forward</span><div><span>LEARNERS</span><span>EDUCATORS</span><span>CREATORS</span></div></section>
-
-        <section className="section-shell why-section" id="why-liverton">
-          <div className="section-heading"><div><span className="section-kicker">A clearer way forward</span><h2>Everything you need<br /><em>to keep going.</em></h2></div><p>From your first lesson to your boldest project, Liverton keeps the right people, tools, and opportunities close at hand.</p></div>
-          <div className="feature-grid">
-            <article className="feature-card feature-card-lime"><div className="feature-icon"><Compass size={21} /></div><span className="feature-index">01</span><h3>Find your path</h3><p>Find collaborative spaces and practical tools that help turn ideas into progress.</p><button onClick={() => go('/features/liv-teams')}>Explore learning <ArrowRight size={16} /></button></article>
-            <article className="feature-card feature-card-lilac"><div className="feature-icon"><Users size={21} /></div><span className="feature-index">02</span><h3>Move as a team</h3><p>Bring learners, educators, and collaborators into the same rhythm with Liv Teams.</p><button onClick={() => go('/features/liv-teams')}>Meet your team <ArrowRight size={16} /></button></article>
-          </div>
-        </section>
-
-        <section className="section-shell role-section" id="stories">
-          <div className="role-header"><div><span className="section-kicker">A space for every perspective</span><h2>Choose your<br /><em>point of view.</em></h2></div><div className="role-tabs">{(['student', 'educator'] as Role[]).map((item) => <button key={item} className={role === item ? 'active' : ''} onClick={() => setRole(item)}>{roleContent[item].label}<span>↗</span></button>)}</div></div>
-          <div className="role-showcase"><div className="role-showcase-copy"><span className="role-label">{content.label}</span><h3>{content.title}</h3><p>{content.body}</p><button className="dark-cta" onClick={() => navigate('/get-started')}>Build your space <ArrowRight size={17} /></button><div className="role-stat"><strong>{content.stat}</strong><span>{content.statLabel}</span></div></div><div className="role-image-stack"><img src={imageSources[1]} alt="A diverse group collaborating around a laptop" /><div className="mini-profile-card"><span className="mini-avatar">LL</span><div><strong>A new learner joined your space</strong><span>Just now · Liverton Learning</span></div><Check size={17} /></div></div></div>
-        </section>
-
-        <section className="section-shell ecosystem-section" id="ecosystem">
-          <div className="section-heading"><div><span className="section-kicker">The Liverton ecosystem</span><h2>More than one tool.<br /><em>A whole world of momentum.</em></h2></div><p>One identity, many ways to learn, build, share, and grow. Your work travels with you.</p></div>
-          <div className="ecosystem-grid"><button className="ecosystem-card ecosystem-teams" onClick={() => go('/features/liv-teams')}><div className="ecosystem-card-top"><MessageCircle size={20} /><span>01</span></div><span className="feature-index">COLLABORATE</span><h3>Liv Teams</h3><p>Chat, plan projects, schedule sessions, and keep the whole team moving together.</p><span className="card-link">Open Liv Teams <ArrowRight size={16} /></span><img src={imageSources[2]} alt="Students collaborating in a modern learning space" /></button><button className="ecosystem-card ecosystem-ai" onClick={() => go('/features/hanna-ai')}><div className="ecosystem-card-top"><AskHannaIcon size={24} /><span>02</span></div><span className="feature-index">THINK WITH YOU</span><h3>Hanna AI</h3><p>A thoughtful AI partner for learning, project management, planning, writing, and Liv Teams collaboration.</p><span className="card-link">Meet Hanna <ArrowRight size={16} /></span><div className="hanna-chat"><AskHannaIcon size={30} /><div><strong>Ask Hanna anything</strong><small>Try: "Help me plan my team project"</small></div><ArrowRight size={15} /></div></button></div>
-        </section>
-
-        {/* Coming Soon: Organization & Parent roles */}
-        <section className="section-shell" id="coming-soon">
-          <div className="section-heading"><div><span className="section-kicker">On the horizon</span><h2>Built for<br /><em>everyone.</em></h2></div><p>More roles are on the way. Here's what's cooking.</p></div>
-          <div className="feature-grid" style={{ marginTop: 48 }}>
-            <article className="feature-card feature-card-peach" style={{ opacity: 0.85 }}>
-              <div className="feature-icon"><School size={21} /></div>
-              <span className="feature-index">COMING SOON</span>
-              <h3>Organization</h3>
-              <p>Coordinate programs, manage teams, track progress, and handle funding from one calm workspace built for schools, nonprofits, and learning providers.</p>
-              <span className="inline-flex items-center gap-1.5 mt-5 text-xs font-bold text-gray-500 uppercase tracking-wider"><Lock size={12} /> Under development</span>
-            </article>
-            <article className="feature-card feature-card-lilac" style={{ opacity: 0.85 }}>
-              <div className="feature-icon"><UserCircle size={21} /></div>
-              <span className="feature-index">COMING SOON</span>
-              <h3>Parent</h3>
-              <p>Monitor your child's activities, track learning progress, review performance reports, and stay connected with educators in real time.</p>
-              <span className="inline-flex items-center gap-1.5 mt-5 text-xs font-bold text-gray-500 uppercase tracking-wider"><Lock size={12} /> Under development</span>
-            </article>
-          </div>
-        </section>
-
-        <section className="visual-mosaic section-shell"><div className="section-heading"><div><span className="section-kicker">A community in motion</span><h2>Many places.<br /><em>One shared momentum.</em></h2></div><p>Liverton is designed for real people, real programs, and real progress across classrooms, homes, teams, and communities.</p></div><div className="mosaic-grid"><figure className="mosaic-large"><img src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=85" alt="Students collaborating around a table" /><figcaption>Learn side by side</figcaption></figure><figure className="mosaic-small mosaic-top"><img src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=700&q=85" alt="Learner working with a laptop" /><figcaption>Make ideas visible</figcaption></figure><figure className="mosaic-small mosaic-bottom"><img src="https://images.unsplash.com/photo-1529390079861-591de354faf5?auto=format&fit=crop&w=700&q=85" alt="Diverse friends learning together" /><figcaption>Grow with community</figcaption></figure></div></section>
-
-        <section className="home-quote"><div className="quote-mark">"</div><blockquote>Liverton makes progress feel less like a solo climb and more like a shared horizon.</blockquote><div className="quote-byline"><span className="quote-avatar">NK</span><span><strong>Liverton community</strong><small>Learners, educators & teams</small></span></div></section>
-
-        <section className="section-shell faq-section"><div><span className="section-kicker">Learn more, by role</span><h2>See how Liverton<br /><em>fits your world.</em></h2><p className="faq-intro">Read the practical guide for your role, from first sign-up to the everyday workflows that make Liverton useful.</p><div className="role-doc-links"><button onClick={() => navigate('/about/students')}><BookOpen size={16} /> Student guide <ArrowRight size={15} /></button><button onClick={() => navigate('/about/teachers')}><GraduationCap size={16} /> Educator guide <ArrowRight size={15} /></button></div></div><div className="faq-list">{['Can I join Liverton as a learner or educator?', 'What is Hanna AI?'].map((question, index) => <div className={`faq-item ${expandedFaq === index ? 'open' : ''}`} key={question}><button onClick={() => setExpandedFaq(expandedFaq === index ? null : index)}><span>{question}</span><ChevronDown size={18} /></button>{expandedFaq === index && <p>{index === 0 ? 'Yes. Start with the role that fits you best, then move between learning, teams, projects, and opportunity with one Liverton identity. Organization and Parent roles are coming soon.' : 'Hanna is Liverton\'s AI partner for study, project planning, writing, team coordination, and everyday work. Hanna helps you clarify ideas, organize next steps, and create stronger outcomes.'}</p>}</div>)}</div></section>
-
-        <section className="final-cta"><div className="final-cta-glow" /><span className="section-kicker">Your next chapter starts here</span><h2>Make room for<br /><em>what's next.</em></h2><p>Learning is better when you don't have to do it alone.</p><button className="light-cta" onClick={() => navigate('/get-started')}>Get started free <ArrowRight size={18} /></button></section>
-      </main>
-
-      <footer className="home-footer"><div className="footer-brand"><Logo /><span>Learn together. Go further.</span></div><div className="footer-links"><button onClick={() => scrollTo('why-liverton')}>Why Liverton</button><button onClick={() => scrollTo('ecosystem')}>Explore</button><button onClick={() => navigate('/about')}>About</button><button onClick={() => navigate('/login')}>Log in</button></div><span className="footer-copy">© 2026 Liverton Learning</span></footer>
-
-      {showVideo && <div className="video-modal" role="dialog" aria-modal="true" aria-label="Liverton story"><button className="video-close" onClick={() => setShowVideo(false)} aria-label="Close video"><X /></button><div className="video-frame"><video controls autoPlay poster={imageSources[0]}><source src="https://videos.pexels.com/video-files/3129595/3129595-hd_1920_1080_25fps.mp4" type="video/mp4" /></video><div className="video-fallback"><Play size={28} fill="currentColor" /><span>Liverton in motion</span></div></div></div>}
-    </div>
-  );
+  return <div className="golearn-home">
+    <header className="golearn-nav-wrap"><nav className="golearn-nav" aria-label="Main navigation">
+      <button className="brand-button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="GoLearn home"><Brand /></button>
+      <div className={`golearn-nav-links${menuOpen ? ' is-open' : ''}`}><a href="#discover" onClick={() => setMenuOpen(false)}>Discover</a><a href="#how-it-connects" onClick={() => setMenuOpen(false)}>How it connects</a><a href="#human-chat" onClick={() => setMenuOpen(false)}>Chat</a>
+        <button className="theme-toggle" onClick={toggleTheme} aria-pressed={theme === 'dark'} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button>
+        <button className="nav-login" onClick={() => navigate('/login')}>Log in</button><button className="nav-signup" onClick={() => navigate('/register')}>Create account <ArrowRight size={16} /></button></div>
+      <button className="nav-menu-toggle" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>{menuOpen ? <X /> : <Menu />}</button>
+    </nav></header>
+    <main>
+      <section className="golearn-hero" aria-labelledby="hero-title"><div className="hero-copy"><span className="hero-eyebrow"><Sparkles size={15} /> One connected place to grow</span><h1 id="hero-title">Learn together.<br /><em>Go further.</em></h1><p className="hero-lede">Find guidance, grow your skills, build ideas into projects, and connect with people who help you take the next step.</p><div className="hero-actions"><button className="button-primary" onClick={() => navigate('/register')}>Get started <ArrowRight size={17} /></button><a className="quiet-link" href="#discover">Explore GoLearn <ArrowDownRight size={17} /></a></div><div className="hero-note"><span className="note-mark">G</span><span><strong>One GoLearn account</strong><small>Learn. Make. Grow.</small></span></div></div>
+        <div className="hero-art" aria-label="A learning community sharing knowledge"><img className="hero-photo" src="/images/golearn-mentory.webp" alt="Learners working together around a laptop" fetchPriority="high" /><span className="photo-stamp"><Sparkles size={15} /> LEARN · MAKE · GROW</span><div className="hero-float-card"><span className="float-icon"><MessageCircle size={18} /></span><span><strong>Better together</strong><small>Make progress with people</small></span></div><div className="hero-orbit hero-orbit-one" /><div className="hero-orbit hero-orbit-two" /></div>
+      </section>
+      <section className="discover-section" id="discover" aria-labelledby="discover-title"><div className="section-title-row"><div><span className="section-overline">Explore GoLearn</span><h2 id="discover-title">Find a path.<br /><em>Make it yours.</em></h2></div><p>Four ways to move forward, built around one connected identity.</p></div>
+        <div className="discovery-search-wrap"><label className="discovery-search" htmlFor="discover-search"><Search size={19} /><input id="discover-search" type="search" value={search} onChange={e => { setSearch(e.target.value); setSearchOpen(true); }} onFocus={() => setSearchOpen(true)} onKeyDown={e => { if (e.key === 'Escape') setSearchOpen(false); if (e.key === 'Enter' && results[0]) { e.preventDefault(); go(results[0].route); } }} placeholder="Search Mentory, projects, chat…" autoComplete="off" /><span>SEARCH</span></label>
+          {searchOpen && term && <div className="search-results" role="region" aria-label="GoLearn search results">{results.length ? results.map(item => <button key={item.name} onClick={() => go(item.route)}><span><strong>{item.name}</strong><small>{item.description}</small></span><ArrowRight size={16} /></button>) : <p>No matches yet. Try “mentor”, “Hanna”, “projects”, or “chat”.</p>}</div>}</div>
+        {searchOpen && <button className="search-dismiss" onClick={() => setSearchOpen(false)}>Close results</button>}
+        <div className="pillar-masonry">{pillars.map((p, index) => { const Icon = p.icon; return <button key={p.name} className={`pillar-card pillar-${p.tone} pillar-card-${index + 1}`} onClick={() => go(p.route)} aria-label={`Explore ${p.name}: ${p.description}`}><img src={p.image} alt={p.imageAlt} loading="lazy" decoding="async" /><span className="pillar-wash" /><span className="pillar-topline"><span className="pillar-icon">{p.name === 'Hanna' ? <AskHannaIcon size={19} /> : <Icon size={19} />}</span><span className="pillar-number">0{index + 1} / 04</span></span><span className="pillar-copy"><small>{p.eyebrow}</small><strong>{p.name}</strong><span>{p.description}</span><i>Explore <ArrowRight size={16} /></i></span></button>; })}</div>
+      </section>
+      <section className="connection-section" id="how-it-connects" aria-labelledby="connection-title"><div className="connection-heading"><span className="section-overline">One connected ecosystem</span><h2 id="connection-title">Ideas move further<br /><em>when everything connects.</em></h2><p>Start with guidance, find your people, make a project, and discover support to take it further.</p></div>
+        <div className="connection-flow" aria-label="How GoLearn services connect"><div className="flow-step"><span>01</span><HeartHandshake size={22} /><strong>Mentory</strong><small>People & guidance</small></div><i aria-hidden="true">→</i><div className="flow-step"><span>02</span><BriefcaseBusiness size={22} /><strong>Projects</strong><small>Ideas into action</small></div><i aria-hidden="true">→</i><div className="flow-step flow-support"><span>03</span><Users size={22} /><strong>Liv Teams</strong><small>Collaboration for projects</small></div><i aria-hidden="true">→</i><div className="flow-step"><span>04</span><Sparkles size={22} /><strong>Liv Fund</strong><small>Support for impact</small></div></div>
+        <div className="connection-foot"><span><MessageCircle size={16} /> Human Chat keeps people connected across the journey.</span><span><Sparkles size={16} /> Hanna is your separate AI partner when you need a thinking companion.</span></div>
+      </section>
+      <section className="human-chat-section" id="human-chat" aria-labelledby="chat-title"><div className="human-chat-art"><img src={chat.image} alt={chat.imageAlt} loading="lazy" decoding="async" /><span className="chat-art-badge"><MessageCircle size={18} /> Real people. Real conversations.</span></div><div className="human-chat-copy"><span className="section-overline">Human-to-human communication</span><h2 id="chat-title">Some things are<br /><em>better talked through.</em></h2><p>{chat.description} Conversations sync with your GoLearn account and stay distinct from Hanna AI.</p><button className="button-primary" onClick={() => go(chat.route)}>Open Chat System <ArrowRight size={17} /></button><small>One-to-one and group conversations · private to their participants</small></div></section>
+      <section className="closing-cta"><div><span className="section-overline">Your next step starts here</span><h2>Find your people.<br /><em>Make something matter.</em></h2></div><button className="button-light" onClick={() => navigate('/register')}>Create your GoLearn account <ArrowRight size={17} /></button></section>
+    </main>
+    <footer className="golearn-footer"><button className="brand-button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}><Brand /></button><span>Learn together. Go further.</span><div><a href="#discover">Discover</a><button onClick={() => navigate('/about')}>About</button><button onClick={() => navigate('/login')}>Log in</button></div><small>© 2026 GoLearn</small></footer>
+  </div>;
 }

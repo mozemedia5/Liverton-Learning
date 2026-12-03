@@ -7,6 +7,8 @@ export type MentoryGoalStatus = 'not_started' | 'in_progress' | 'completed';
 export type MentoryTaskStatus = 'open' | 'in_progress' | 'completed';
 export type MentoryPriority = 'low' | 'normal' | 'high';
 export type MentorySessionStatus = 'scheduled' | 'completed' | 'cancelled' | 'missed';
+export type MentorySocialPlatform = 'tiktok' | 'snapchat' | 'instagram' | 'facebook' | 'linkedin' | 'reddit' | 'youtube' | 'x' | 'whatsapp';
+export type MentorySocialLinks = Partial<Record<MentorySocialPlatform, string>>;
 
 export interface MentorProfile {
   ownerId: string;
@@ -20,6 +22,14 @@ export interface MentorProfile {
   experienceYears: number;
   formats: MentoryFormat[];
   location?: string;
+  /** Optional public-facing profile information. Older Firestore documents remain valid. */
+  profileImageUrl?: string;
+  wallpaperUrl?: string;
+  phoneNumber?: string;
+  whatsappUsername?: string;
+  socialLinks?: MentorySocialLinks;
+  targetAudience?: string[];
+  region?: string;
   isPublished: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;

@@ -21,8 +21,11 @@ export default function Register() {
   // Deep-link destination preserved across auth transitions
   const intendedDestination = (location.state as { from?: string } | null)?.from;
 
-  // Get role from query parameter (default to student)
-  const role = searchParams.get('role') || 'student';
+  // Public sign-up can choose only supported non-admin roles. Never trust a role
+  // supplied by the URL to grant platform-admin privileges.
+  const requestedRole = searchParams.get('role') || '';
+  const publicRoles = ['student', 'teacher', 'school_admin', 'parent'];
+  const role = publicRoles.includes(requestedRole) ? requestedRole : 'student';
 
   // Form states
   const [fullName, setFullName] = useState('');
@@ -181,7 +184,7 @@ export default function Register() {
       <Card className="auth-card relative overflow-hidden">
         {/* Dismiss Button */}
         <button
-          onClick={() => navigate('/get-started')}
+          onClick={() => navigate('/')}
           className="auth-close absolute top-6 right-6 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
           aria-label="Close"
         >

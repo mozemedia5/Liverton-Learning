@@ -19,7 +19,7 @@ export default function UnifiedDashboard() {
   return <main className="mx-auto min-h-screen w-full max-w-6xl px-5 py-10 sm:px-8">
     <SEO title="GoLearn | Your account" description="Your unified GoLearn account workspace." noIndex />
     <header className="mb-8">
-      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-600">GoLearn</p>
+      <img src="/golearn-wordmark.png" alt="GoLearn" width="156" height="60" className="dashboard-wordmark mb-3 h-auto w-[156px] object-contain object-left" />
       <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Welcome, {firstName}</h1>
       <p className="mt-2 max-w-2xl text-slate-600 dark:text-slate-300">One account for your profile, conversations, teams, funding, and Hanna AI.</p>
     </header>

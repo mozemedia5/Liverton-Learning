@@ -1,0 +1,714 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function currentUserId() {
+      return request.auth.uid;
+    }
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(currentUserId())).data;
+    }
+    function isPlatformAdmin() {
+      return isAuthenticated() && currentUserData().role == 'platform_admin';
+    }
+    function isSchoolAdmin() {
+      return isAuthenticated() && currentUserData().role == 'school_admin';
+    }
+    function isTeacher() {
+      return isAuthenticated() && currentUserData().role == 'teacher';
+    }
+    function isParent() {
+      return isAuthenticated() && currentUserData().role == 'parent';
+    }
+    function isStudent() {
+      return isAuthenticated() && currentUserData().role == 'student';
+    }
+    function isMentoryMember(mentorshipId) {
+      return isAuthenticated() && exists(/databases/$(database)/documents/mentorships/$(mentorshipId)) &&
+        currentUserId() in get(/databases/$(database)/documents/mentorships/$(mentorshipId)).data.participants;
+    }
+    function notificationHasAudience(notification, audience) {
+      let value = notification.get('targetAudience', []);
+      return (value is list && audience in value) || (value is string && value == audience);
+    }
+    function currentUserSchoolId() {
+      return currentUserData().schoolId;
+    }
+    match /users/{userId} {
+      allow read: if isPlatformAdmin();
+      allow write: if isPlatformAdmin();
+      allow read, write: if isAuthenticated() && currentUserId() == userId;
+      allow read: if isSchoolAdmin() &&
+        (resource.data.schoolId == currentUserSchoolId() ||
+         resource.data.role == 'teacher' && resource.data.schoolId == currentUserSchoolId() ||
+         resource.data.role == 'student' && resource.data.schoolId == currentUserSchoolId());
+      allow read: if isTeacher() &&
+        resource.data.role == 'student' &&
+        resource.data.schoolId == currentUserSchoolId();
+      allow read: if isTeacher() &&
+        resource.data.role == 'teacher' &&
+        resource.data.schoolId == currentUserSchoolId();
+      allow read: if isParent() &&
+        resource.data.role == 'student' &&
+        currentUserData().linkedStudentIds != null &&
+        userId in currentUserData().linkedStudentIds;
+      allow create: if isAuthenticated() && currentUserId() == userId;
+    }
+    match /schools/{schoolId} {
+      allow read, write: if isPlatformAdmin();
+      allow read: if isAuthenticated();
+      allow write: if isSchoolAdmin() &&
+        currentUserData().schoolId == schoolId;
+    }
+    match /courses/{courseId} {
+      function hasPublishFields() {
+        return request.resource.data.title is string && request.resource.data.title.size() > 0 &&
+          request.resource.data.description is string && request.resource.data.description.size() > 0 &&
+          request.resource.data.teacherId is string && request.resource.data.teacherId == currentUserId() &&
+          request.resource.data.teacherName is string && request.resource.data.teacherName.size() > 0 &&
+          request.resource.data.subject is string && request.resource.data.subject.size() > 0 &&
+          request.resource.data.currency is string && request.resource.data.currency.size() > 0 &&
+          request.resource.data.price is number && request.resource.data.price >= 0 &&
+          request.resource.data.visibility in ['public', 'unlisted'] &&
+          request.resource.data.materials is list && request.resource.data.materials.size() > 0 &&
+          request.resource.data.lessons is number && request.resource.data.lessons > 0;
+      }
+      allow read, write: if isPlatformAdmin();
+      allow read: if isSchoolAdmin() &&
+        resource.data.schoolId == currentUserSchoolId();
+      allow create: if isSchoolAdmin() &&
+        request.resource.data.schoolId == currentUserSchoolId();
+      allow read: if isTeacher() &&
+        (resource.data.teacherId == currentUserId() ||
+         resource.data.schoolId == currentUserSchoolId());
+      allow create: if isTeacher() &&
+        request.resource.data.teacherId == currentUserId() &&
+        (request.resource.data.status != 'active' || hasPublishFields());
+      allow update: if isTeacher() &&
+        resource.data.teacherId == currentUserId() &&
+        request.resource.data.teacherId == resource.data.teacherId &&
+        (request.resource.data.status != 'active' || hasPublishFields());
+      allow read: if isStudent() &&
+        (currentUserId() in resource.data.get('enrolledStudents', []) ||
+         (resource.data.status == 'active' && resource.data.get('visibility', 'public') in ['public', 'unlisted']));
+      allow read: if isParent();
+    }
+    match /announcements/{announcementId} {
+      allow read: if isAuthenticated();
+      allow write: if isPlatformAdmin();
+    }
+    // Platform-admin video updates are readable only while active and only by
+    // the authenticated role they target. Creation and management stay admin-only.
+    match /dashboardAnnouncements/{announcementId} {
+      allow read: if isPlatformAdmin() || (
+        isAuthenticated() &&
+        resource.data.isActive == true &&
+        resource.data.status == 'active' &&
+        resource.data.type == 'video' &&
+        resource.data.expiresAt > request.time &&
+        (
+          resource.data.targetAudience == 'all' ||
+          resource.data.get('targetRoles', []).hasAny(['all']) ||
+          (isStudent() && (resource.data.targetAudience == 'students' || resource.data.get('targetRoles', []).hasAny(['students']))) ||
+          (isTeacher() && (resource.data.targetAudience == 'teachers' || resource.data.get('targetRoles', []).hasAny(['teachers']))) ||
+          (isParent() && (resource.data.targetAudience == 'parents' || resource.data.get('targetRoles', []).hasAny(['parents']))) ||
+          (isSchoolAdmin() && (resource.data.targetAudience == 'school_admins' || resource.data.get('targetRoles', []).hasAny(['school_admins'])))
+        )
+      );
+      allow write: if isPlatformAdmin();
+    }
+    match /notifications/{notificationId} {
+      allow read: if isPlatformAdmin() ||
+        (isAuthenticated() && (
+          currentUserId() in resource.data.get('targetUsers', []) ||
+          resource.data.get('targetEmail', '') == request.auth.token.email ||
+          resource.data.get('senderId', '') == currentUserId() ||
+          notificationHasAudience(resource.data, 'all') ||
+          (isStudent() && notificationHasAudience(resource.data, 'students')) ||
+          (isTeacher() && notificationHasAudience(resource.data, 'teachers')) ||
+          (isParent() && notificationHasAudience(resource.data, 'parents')) ||
+          (isSchoolAdmin() && notificationHasAudience(resource.data, 'school_admins'))
+        ));
+      allow create, update: if isPlatformAdmin();
+      allow create: if isAuthenticated() &&
+        request.resource.data.get('notificationType', '') == 'team_announcement' &&
+        request.resource.data.senderId == currentUserId() &&
+        isTeamMember(request.resource.data.teamId);
+      allow create: if isAuthenticated() && request.resource.data.get('notificationType', '') == 'team_invitation' && request.resource.data.senderId == currentUserId() && isTeamMember(request.resource.data.teamId);
+      allow create: if isAuthenticated() && request.resource.data.senderId == currentUserId() &&
+        request.resource.data.notificationType in ['mentory_request', 'mentory_accepted', 'mentory_declined', 'mentory_withdrawn'] &&
+        request.resource.data.targetUsers is list && request.resource.data.targetUsers.size() == 1 &&
+        exists(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)) &&
+        ((request.resource.data.notificationType == 'mentory_request' &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.menteeId == currentUserId() &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.mentorId == request.resource.data.targetUsers[0] &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.status == 'pending') ||
+         (request.resource.data.notificationType in ['mentory_accepted', 'mentory_declined'] &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.mentorId == currentUserId() &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.menteeId == request.resource.data.targetUsers[0] &&
+          ((request.resource.data.notificationType == 'mentory_accepted' && get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.status == 'accepted') ||
+           (request.resource.data.notificationType == 'mentory_declined' && get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.status == 'declined'))) ||
+         (request.resource.data.notificationType == 'mentory_withdrawn' &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.menteeId == currentUserId() &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.mentorId == request.resource.data.targetUsers[0] &&
+          get(/databases/$(database)/documents/mentoryRequests/$(request.resource.data.requestId)).data.status == 'withdrawn'));
+      // Account setup reminders are system-generated and may only target the
+      // authenticated user who owns the reminder document.
+      allow create: if isAuthenticated() &&
+        request.resource.data.senderRole == 'system' && request.resource.data.senderId == 'liverton-system' &&
+        request.resource.data.targetUsers is list && request.resource.data.targetUsers.size() == 1 &&
+        request.resource.data.targetUsers[0] == currentUserId();
+      // Users may only dismiss/read their own existing system reminder; all other fields are immutable.
+      allow update: if isAuthenticated() && resource.data.senderRole == 'system' &&
+        resource.data.senderId == 'liverton-system' && resource.data.recipientId == currentUserId() &&
+        request.resource.data.recipientId == currentUserId() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'isHidden','isRead','updatedAt','setupPercentage','missingSteps','role'
+        ]);
+      allow delete: if isPlatformAdmin();
+    }
+    match /chats/{chatId} {
+      function isChatParticipant(chatData) {
+        return isAuthenticated() && currentUserId() in chatData.participants;
+      }
+
+      // Human conversations are private to participants, including for platform admins.
+      allow read: if isChatParticipant(resource.data);
+      allow create: if isAuthenticated() &&
+        currentUserId() in request.resource.data.participants &&
+        request.resource.data.participants.size() >= 2 &&
+        request.resource.data.participants.size() <= 50;
+      allow update: if isChatParticipant(resource.data) &&
+        request.resource.data.participants == resource.data.participants &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'lastMessage', 'updatedAt', 'unreadCounts', 'pinnedBy'
+        ]) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastMessage']) ||
+          request.resource.data.lastMessage.senderId == currentUserId()) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pinnedBy']) ||
+          request.resource.data.pinnedBy.hasOnly(resource.data.participants));
+      allow delete: if isChatParticipant(resource.data);
+
+      match /messages/{messageId} {
+        function parentChat() {
+          return get(/databases/$(database)/documents/chats/$(chatId));
+        }
+        function isMessageParticipant() {
+          return isAuthenticated() && currentUserId() in parentChat().data.participants;
+        }
+
+        allow read: if isMessageParticipant();
+        allow create: if isMessageParticipant() &&
+          request.resource.data.chatId == chatId &&
+          request.resource.data.senderId == currentUserId();
+        allow update: if isMessageParticipant() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']) &&
+          currentUserId() in request.resource.data.readBy;
+        allow delete: if isMessageParticipant();
+      }
+    }
+    match /documents/{documentId} {
+      allow read, write: if isPlatformAdmin();
+      allow get: if resource.data.visibility == 'public';
+      allow get, list: if isAuthenticated() &&
+        resource.data.visibility in ['public', 'internal'];
+      allow get, list: if isAuthenticated() &&
+        (resource.data.ownerId == currentUserId() ||
+         currentUserId() in resource.data.sharedWith);
+      allow create: if isAuthenticated() &&
+        request.resource.data.ownerId == currentUserId();
+      allow update: if isAuthenticated() &&
+        (resource.data.ownerId == currentUserId() ||
+         currentUserId() in resource.data.sharedWith);
+      allow delete: if isAuthenticated() &&
+        resource.data.ownerId == currentUserId();
+      match /{sub=**} {
+        allow read, write: if isPlatformAdmin() ||
+          (isAuthenticated() &&
+            (get(/databases/$(database)/documents/documents/$(documentId)).data.ownerId == currentUserId() ||
+             currentUserId() in get(/databases/$(database)/documents/documents/$(documentId)).data.sharedWith));
+      }
+    }
+    match /quizzes/{quizId} {
+      allow read, write: if isPlatformAdmin();
+      allow read, write: if isTeacher();
+      allow read: if isStudent();
+      allow read: if isParent();
+      allow read: if isSchoolAdmin();
+    }
+    match /attendance/{recordId} {
+      allow read, write: if isPlatformAdmin();
+      allow read, write: if isSchoolAdmin() &&
+        resource.data.schoolId == currentUserSchoolId();
+      allow read, write: if isTeacher() &&
+        resource.data.schoolId == currentUserSchoolId();
+      allow read: if isStudent() &&
+        resource.data.studentId == currentUserId();
+      allow read: if isParent();
+    }
+    match /payments/{paymentId} {
+      allow read, write: if isPlatformAdmin();
+      allow read: if isAuthenticated() &&
+        resource.data.userId == currentUserId();
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == currentUserId();
+      allow read: if isSchoolAdmin();
+    }
+    match /dashboardBanners/{bannerId} {
+      allow read: if true;
+      allow write: if isPlatformAdmin();
+    }
+    match /livTeamPromotions/{promotionId} {
+      // Approved, unexpired promotions are public; submitters and admins can
+      // also read their own moderation records.
+      allow read: if isPlatformAdmin() ||
+        (isAuthenticated() && resource.data.createdBy == currentUserId()) ||
+        (resource.data.status == 'approved' &&
+          (resource.data.get('expiresAt', null) == null || resource.data.get('expiresAt', null) > request.time));
+      allow create: if isAuthenticated() &&
+        request.resource.data.createdBy == currentUserId() &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.teamId is string &&
+        currentUserId() in get(/databases/$(database)/documents/teams/$(request.resource.data.teamId)).data.get('memberIds', []) &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80 &&
+        request.resource.data.description is string &&
+        request.resource.data.description.size() > 0 && request.resource.data.description.size() <= 240 &&
+        request.resource.data.destinationUrl is string &&
+        request.resource.data.destinationUrl.size() > 0;
+      allow update: if isPlatformAdmin();
+      allow delete: if isPlatformAdmin() ||
+        (isAuthenticated() && resource.data.createdBy == currentUserId() && resource.data.status == 'pending');
+    }
+    match /shorts/{shortId} {
+      allow read: if isAuthenticated();
+      allow create: if isTeacher() &&
+        request.resource.data.teacherId == currentUserId() &&
+        ((request.resource.data.get('courseId', null) != null && request.resource.data.get('lessonId', null) == null) ||
+         (request.resource.data.get('courseId', null) == null && request.resource.data.get('lessonId', null) != null));
+      allow update: if isTeacher() && resource.data.teacherId == currentUserId();
+      allow update: if isAuthenticated() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'views']);
+      allow delete: if isTeacher() && resource.data.teacherId == currentUserId();
+    }
+    match /events/{eventId} {
+      allow read, write: if isPlatformAdmin();
+      allow get, list: if isAuthenticated() &&
+        resource.data.creatorRole == 'platform_admin' &&
+        resource.data.visibility == 'public';
+      allow get, list: if isAuthenticated() &&
+        resource.data.creatorRole == 'platform_admin' &&
+        resource.data.visibility == 'school' &&
+        resource.data.schoolId == currentUserSchoolId();
+      allow get, list: if isAuthenticated() &&
+        resource.data.createdBy == currentUserId();
+      allow create: if isAuthenticated() &&
+        request.resource.data.createdBy == currentUserId() &&
+        (isPlatformAdmin() || request.resource.data.visibility == 'private');
+      allow update, delete: if isAuthenticated() &&
+        resource.data.createdBy == currentUserId() &&
+        (isPlatformAdmin() || request.resource.data.visibility == 'private');
+    }
+    match /hannaChats/{chatId} {
+      // Hanna AI transcripts are private to their owner.
+      allow read, write: if isAuthenticated() &&
+        resource.data.userId == currentUserId();
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == currentUserId();
+      match /messages/{messageId} {
+        allow read, write: if isAuthenticated() &&
+          get(/databases/$(database)/documents/hannaChats/$(chatId)).data.userId == currentUserId();
+        allow create: if isAuthenticated() &&
+          get(/databases/$(database)/documents/hannaChats/$(chatId)).data.userId == currentUserId();
+      }
+    }
+    match /hanna_chats/{chatId} {
+      allow read, write: if isAuthenticated() && resource.data.userId == currentUserId();
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == currentUserId();
+    }
+    match /hanna_messages/{messageId} {
+      allow read: if isAuthenticated() &&
+        get(/databases/$(database)/documents/hanna_chats/$(resource.data.chatId)).data.userId == currentUserId();
+      allow create: if isAuthenticated() &&
+        get(/databases/$(database)/documents/hanna_chats/$(request.resource.data.chatId)).data.userId == currentUserId();
+      allow update, delete: if isAuthenticated() &&
+        get(/databases/$(database)/documents/hanna_chats/$(resource.data.chatId)).data.userId == currentUserId();
+    }
+    function isTeamMember(teamId) {
+      return isAuthenticated() &&
+        currentUserId() in get(/databases/$(database)/documents/teams/$(teamId)).data.get('memberIds', []);
+    }
+    function isTeamManager(teamId) {
+      return isAuthenticated() && (
+        get(/databases/$(database)/documents/teams/$(teamId)).data.ownerId == currentUserId() ||
+        currentUserId() in get(/databases/$(database)/documents/teams/$(teamId)).data.get('adminIds', [])
+      );
+    }
+    function isTeamFinanceManager(teamId) {
+      return isTeamMember(teamId) && (
+        get(/databases/$(database)/documents/teams/$(teamId)).data.ownerId == currentUserId() ||
+        currentUserId() in get(/databases/$(database)/documents/teams/$(teamId)).data.get('financeManagerIds', [])
+      );
+    }
+    function isTeamAIManager(teamId) {
+      return isTeamMember(teamId) && (
+        get(/databases/$(database)/documents/teams/$(teamId)).data.ownerId == currentUserId() ||
+        currentUserId() in get(/databases/$(database)/documents/teams/$(teamId)).data.get('aiManagerIds', [])
+      );
+    }
+    function hasPendingTeamInvite(teamId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/team_invitation_claims/$(teamId + '_' + currentUserId())) &&
+        get(/databases/$(database)/documents/team_invitation_claims/$(teamId + '_' + currentUserId())).data.status == 'pending' &&
+        get(/databases/$(database)/documents/team_invitation_claims/$(teamId + '_' + currentUserId())).data.teamId == teamId &&
+        get(/databases/$(database)/documents/team_invitations/$(get(/databases/$(database)/documents/team_invitation_claims/$(teamId + '_' + currentUserId())).data.invitationId)).data.status == 'pending' &&
+        get(/databases/$(database)/documents/team_invitations/$(get(/databases/$(database)/documents/team_invitation_claims/$(teamId + '_' + currentUserId())).data.invitationId)).data.expiresAt > request.time;
+    }
+    function isJoiningSelf() {
+      return request.resource.data.get('memberIds', []).toSet()
+               .difference(resource.data.get('memberIds', []).toSet()) == [currentUserId()].toSet()
+        && resource.data.get('memberIds', []).toSet()
+             .difference(request.resource.data.get('memberIds', []).toSet()).size() == 0;
+    }
+    match /teams/{teamId} {
+      allow read, write: if isPlatformAdmin();
+      allow read: if isAuthenticated() && resource.data.visibility == 'public';
+      allow read: if isTeamMember(teamId);
+      allow create: if isAuthenticated() &&
+        request.resource.data.ownerId == currentUserId() &&
+        request.resource.data.maxMembers == 1000 &&
+        request.resource.data.memberIds.size() == 1;
+      allow update: if isAuthenticated() &&
+        resource.data.ownerId == currentUserId() &&
+        request.resource.data.ownerId == resource.data.ownerId &&
+        request.resource.data.maxMembers == 1000;
+      // Team managers may edit only approved team settings; capacity remains platform-controlled.
+      allow update: if isTeamManager(teamId) &&
+        request.resource.data.ownerId == resource.data.ownerId &&
+        request.resource.data.maxMembers == 1000 &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'logoUrl', 'coverUrl', 'description', 'category', 'purpose',
+          'country', 'school', 'district', 'language', 'visibility', 'maxMembers',
+          'rules', 'welcomeMessage', 'tags', 'updatedAt'
+        ]);
+      allow update: if isAuthenticated() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['savedByUsers']);
+      allow update: if isAuthenticated() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds']) &&
+        request.resource.data.memberIds.size() <= 1000 &&
+        isJoiningSelf() &&
+        (resource.data.visibility == 'public' || hasPendingTeamInvite(teamId));
+      allow delete: if isAuthenticated() && resource.data.ownerId == currentUserId();
+      match /join_requests/{requesterId} {
+        allow read: if isPlatformAdmin() || isTeamManager(teamId) || (isAuthenticated() && requesterId == currentUserId());
+        allow create: if isAuthenticated() &&
+          requesterId == currentUserId() &&
+          request.resource.data.userId == currentUserId() &&
+          request.resource.data.status == 'pending' &&
+          get(/databases/$(database)/documents/teams/$(teamId)).data.visibility == 'public' &&
+          !isTeamMember(teamId);
+        allow update: if isTeamManager(teamId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+          request.resource.data.status in ['accepted', 'declined'];
+        allow delete: if isTeamManager(teamId) ||
+          (isAuthenticated() && requesterId == currentUserId() && resource.data.status != 'accepted');
+      }
+      match /folderRequests/{requestId} {
+        allow read: if isPlatformAdmin() || isTeamManager(teamId) ||
+          (isAuthenticated() && resource.data.requestedBy == currentUserId());
+        allow create: if isAuthenticated() && isTeamMember(teamId) &&
+          request.resource.data.teamId == teamId &&
+          request.resource.data.requestedBy == currentUserId() &&
+          request.resource.data.status == 'pending';
+        allow update: if isPlatformAdmin() ||
+          (isTeamManager(teamId) &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'updatedAt']) &&
+           request.resource.data.status in ['approved', 'rejected']);
+        allow delete: if isPlatformAdmin() ||
+          (isTeamManager(teamId) && resource.data.status != 'approved');
+      }
+      match /{subCollection}/{documentId} {
+        allow read, write: if isPlatformAdmin() ||
+          (subCollection != 'join_requests' && subCollection != 'folderRequests' && isTeamMember(teamId));
+      }
+    }
+    match /team_invitations/{inviteId} {
+      // A link token is the only public read path; the token must match the document id.
+      allow read: if resource.data.get('token', '') == inviteId && resource.data.get('status', '') == 'pending' && resource.data.expiresAt > request.time;
+      allow read: if isPlatformAdmin() || (isAuthenticated() &&
+        (resource.data.get('invitedUserId', '') == currentUserId() ||
+         resource.data.get('invitedEmail', '') == currentUserData().get('email', '') ||
+         resource.data.get('senderId', '') == currentUserId()));
+      allow create: if isAuthenticated() && request.resource.data.senderId == currentUserId() &&
+        isTeamMember(request.resource.data.teamId) && request.resource.data.token == inviteId &&
+        request.resource.data.status == 'pending' && request.resource.data.inviteType in ['direct', 'link'] &&
+        request.resource.data.role in ['admin', 'moderator', 'project_manager', 'treasurer', 'secretary', 'teacher_mentor', 'student_member', 'guest'] &&
+        request.resource.data.maxUses > 0 && request.resource.data.maxUses <= 1000 &&
+        (request.resource.data.role in ['student_member', 'guest'] || isTeamManager(request.resource.data.teamId));
+      allow update: if isPlatformAdmin() || (isAuthenticated() && resource.data.status == 'pending' &&
+        (resource.data.get('inviteType', 'direct') == 'link' || resource.data.get('invitedUserId', '') == currentUserId() || resource.data.get('invitedEmail', '') == currentUserData().get('email', '')) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'useCount', 'acceptedAt', 'acceptedBy']) &&
+        request.resource.data.useCount >= resource.data.get('useCount', 0) && request.resource.data.useCount <= resource.data.maxUses);
+      allow delete: if isPlatformAdmin() || (isAuthenticated() && resource.data.senderId == currentUserId());
+    }
+    match /team_invitation_claims/{claimId} {
+      allow read: if isAuthenticated() && resource.data.userId == currentUserId();
+      allow create: if isAuthenticated() && claimId == request.resource.data.teamId + '_' + currentUserId() &&
+        request.resource.data.userId == currentUserId() && request.resource.data.status == 'pending' &&
+        get(/databases/$(database)/documents/team_invitations/$(request.resource.data.invitationId)).data.status == 'pending' &&
+        get(/databases/$(database)/documents/team_invitations/$(request.resource.data.invitationId)).data.teamId == request.resource.data.teamId &&
+        get(/databases/$(database)/documents/team_invitations/$(request.resource.data.invitationId)).data.expiresAt > request.time &&
+        (get(/databases/$(database)/documents/team_invitations/$(request.resource.data.invitationId)).data.get('inviteType', 'direct') == 'link' ||
+         get(/databases/$(database)/documents/team_invitations/$(request.resource.data.invitationId)).data.get('invitedUserId', '') == currentUserId() ||
+         get(/databases/$(database)/documents/team_invitations/$(request.resource.data.invitationId)).data.get('invitedEmail', '') == currentUserData().get('email', ''));
+      allow update: if isAuthenticated() && resource.data.userId == currentUserId() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedAt']) && request.resource.data.status in ['pending', 'accepted', 'declined'];
+      allow delete: if isAuthenticated() && resource.data.userId == currentUserId();
+    }
+    match /team_treasury_ledger/{entryId} {
+      allow read: if isPlatformAdmin() || isTeamFinanceManager(resource.data.teamId);
+      allow create: if isPlatformAdmin() || isTeamFinanceManager(request.resource.data.teamId);
+      allow update: if isPlatformAdmin() || isTeamFinanceManager(resource.data.teamId);
+      allow delete: if isPlatformAdmin();
+    }
+    match /team_ai_credit_ledger/{entryId} {
+      allow read: if isPlatformAdmin() || isTeamMember(resource.data.teamId);
+      allow create: if isPlatformAdmin() || isTeamAIManager(request.resource.data.teamId) || isTeamMember(request.resource.data.teamId);
+      allow update, delete: if isPlatformAdmin();
+    }
+    match /livfund_campaigns/{campaignId} {
+      allow read: if isPlatformAdmin() || (isAuthenticated() && (resource.data.status in ['Approved', 'Active', 'Paused', 'Funded', 'Completed'] || resource.data.ownerId == currentUserId()));
+      allow create: if isPlatformAdmin() || (isAuthenticated() && request.resource.data.ownerId == currentUserId() && isTeamMember(request.resource.data.teamId));
+      allow update: if isPlatformAdmin() || (isAuthenticated() && resource.data.ownerId == currentUserId() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'objective', 'purpose', 'deadline', 'minimumContributionMinor', 'updatedAt']));
+      allow delete: if isPlatformAdmin();
+    }
+    match /livfund_contributions/{contributionId} {
+      allow read: if isPlatformAdmin() || (isAuthenticated() && (resource.data.contributorId == currentUserId() || get(/databases/$(database)/documents/livfund_campaigns/$(resource.data.campaignId)).data.ownerId == currentUserId()));
+      allow create: if isAuthenticated() && get(/databases/$(database)/documents/livfund_campaigns/$(request.resource.data.campaignId)).data.status == 'Active' && request.resource.data.status == 'pending' && request.resource.data.amountMinor is int && request.resource.data.amountMinor > 0 && request.resource.data.contributorId == currentUserId();
+      allow update: if isPlatformAdmin();
+      allow delete: if false;
+    }
+    match /project_verifications/{verificationId} {
+      allow read: if isPlatformAdmin() || (isAuthenticated() && isTeamMember(resource.data.teamId));
+      allow create: if isPlatformAdmin() || (isAuthenticated() && isTeamMember(request.resource.data.teamId));
+      allow update: if isPlatformAdmin();
+      allow delete: if isPlatformAdmin();
+    }
+    match /livmart_orders/{orderId} {
+      allow read: if isPlatformAdmin() || (isAuthenticated() && (resource.data.buyerId == currentUserId() || resource.data.sellerId == currentUserId()));
+      allow create: if isAuthenticated() && request.resource.data.buyerId == currentUserId() && get(/databases/$(database)/documents/marketplace_items/$(request.resource.data.listingId)).data.status == 'Listed' && request.resource.data.status == 'Payment Pending';
+      allow update: if isPlatformAdmin();
+      allow delete: if false;
+    }
+    match /marketplace_items/{itemId} {
+      allow read: if isPlatformAdmin() ||
+        (isAuthenticated() && resource.data.status in ['Approved', 'Listed']);
+      allow read: if isAuthenticated() && resource.data.sellerId == currentUserId();
+      allow create: if isAuthenticated() &&
+        request.resource.data.sellerId == currentUserId() &&
+        request.resource.data.teamId is string &&
+        request.resource.data.status == 'Marketplace Review';
+      allow update: if isPlatformAdmin();
+      allow update: if isAuthenticated() &&
+        resource.data.sellerId == currentUserId() &&
+        resource.data.status == 'Marketplace Review' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'deliverables', 'licensingTerms',
+          'deliveryMethod', 'supportTerms', 'updatedAt'
+        ]);
+      allow update: if isAuthenticated() &&
+        resource.data.status in ['Approved', 'Listed'] &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'ratings', 'downloadsCount', 'purchasesCount'
+        ]);
+      allow delete: if isPlatformAdmin() ||
+        (isAuthenticated() && resource.data.sellerId == currentUserId() && resource.data.status == 'Marketplace Review');
+    }
+    match /ai_usage/{usageId} {
+      allow read: if isPlatformAdmin() || (isAuthenticated() && resource.data.userId == currentUserId());
+      allow write: if false;
+    }
+    // Authenticated learners and educators can search this deliberately minimal
+    // directory by username or email. Private profile fields stay in /users.
+    match /userDirectory/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && currentUserId() == userId && request.resource.data.uid == userId;
+      allow delete: if isAuthenticated() && currentUserId() == userId;
+    }
+    // Username claims are reserved atomically so two users cannot take one handle.
+    match /usernames/{username} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.uid == currentUserId() && !exists(/databases/$(database)/documents/usernames/$(username));
+      allow update: if isAuthenticated() && resource.data.uid == currentUserId() && request.resource.data.uid == currentUserId();
+      allow delete: if isAuthenticated() && resource.data.uid == currentUserId();
+    }
+    match /liveLessonArenaChats/{chatId} {
+      allow read, write: if isAuthenticated();
+    }
+    match /courseViews/{viewId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.userId == currentUserId() && request.resource.data.courseId is string;
+      allow update, delete: if isPlatformAdmin();
+    }
+    match /moduleProgress/{progressId} {
+      allow read: if isAuthenticated() && resource.data.studentId == currentUserId();
+      allow create, update: if isAuthenticated() && request.resource.data.studentId == currentUserId();
+      allow delete: if isAuthenticated() && resource.data.studentId == currentUserId();
+    }
+    match /moduleSubmissions/{submissionId} {
+      allow read: if isAuthenticated() && (resource.data.studentId == currentUserId() || resource.data.teacherId == currentUserId());
+      allow create: if isAuthenticated() && request.resource.data.studentId == currentUserId();
+      allow update: if isAuthenticated() && (resource.data.studentId == currentUserId() || resource.data.teacherId == currentUserId());
+      allow delete: if isAuthenticated() && resource.data.studentId == currentUserId();
+    }
+    match /payments/{paymentId} {
+      allow read: if isAuthenticated() && resource.data.userId == currentUserId();
+      allow write: if false;
+    }
+    match /courseReviews/{reviewId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == currentUserId() &&
+        request.resource.data.courseId is string &&
+        request.resource.data.rating >= 1 && request.resource.data.rating <= 5 &&
+        request.resource.data.comment is string && request.resource.data.comment.size() > 0;
+      allow update, delete: if isAuthenticated() && resource.data.userId == currentUserId();
+    }
+    match /uploaded_assets/{assetId} {
+      allow read: if isPlatformAdmin() || (isAuthenticated() && resource.data.uploader == currentUserId());
+      allow create: if isAuthenticated() && request.resource.data.uploader == currentUserId();
+      allow update: if isPlatformAdmin() || (isAuthenticated() && resource.data.uploader == currentUserId());
+      allow delete: if isPlatformAdmin() || (isAuthenticated() && resource.data.uploader == currentUserId());
+    }
+    match /mentoryProfiles/{uid} {
+      allow read: if isAuthenticated() && (uid == currentUserId() || resource.data.isPublished == true);
+      allow create: if isAuthenticated() && uid == currentUserId() && request.resource.data.ownerId == currentUserId() &&
+        request.resource.data.displayName is string && request.resource.data.displayName.size() <= 100 &&
+        request.resource.data.headline is string && request.resource.data.headline.size() <= 140 &&
+        request.resource.data.biography is string && request.resource.data.biography.size() <= 2000 &&
+        request.resource.data.expertise is list && request.resource.data.expertise.size() <= 12 &&
+        request.resource.data.isPublished is bool &&
+        (!('targetAudience' in request.resource.data) || (request.resource.data.targetAudience is list && request.resource.data.targetAudience.size() <= 12)) &&
+        (!('socialLinks' in request.resource.data) || request.resource.data.socialLinks is map) &&
+        (!('profileImageUrl' in request.resource.data) || request.resource.data.profileImageUrl is string) &&
+        (!('wallpaperUrl' in request.resource.data) || request.resource.data.wallpaperUrl is string) &&
+        (!('phoneNumber' in request.resource.data) || request.resource.data.phoneNumber is string) &&
+        (!('whatsappUsername' in request.resource.data) || request.resource.data.whatsappUsername is string);
+      allow update: if isAuthenticated() && uid == currentUserId() && resource.data.ownerId == currentUserId() &&
+        request.resource.data.ownerId == currentUserId() && request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() <= 100 && request.resource.data.headline is string &&
+        request.resource.data.headline.size() <= 140 && request.resource.data.biography is string &&
+        request.resource.data.biography.size() <= 2000 && request.resource.data.expertise is list &&
+        request.resource.data.expertise.size() <= 12 && request.resource.data.isPublished is bool &&
+        (!('targetAudience' in request.resource.data) || (request.resource.data.targetAudience is list && request.resource.data.targetAudience.size() <= 12)) &&
+        (!('socialLinks' in request.resource.data) || request.resource.data.socialLinks is map) &&
+        (!('profileImageUrl' in request.resource.data) || request.resource.data.profileImageUrl is string) &&
+        (!('wallpaperUrl' in request.resource.data) || request.resource.data.wallpaperUrl is string) &&
+        (!('phoneNumber' in request.resource.data) || request.resource.data.phoneNumber is string) &&
+        (!('whatsappUsername' in request.resource.data) || request.resource.data.whatsappUsername is string);
+      allow delete: if isAuthenticated() && uid == currentUserId();
+    }
+    match /mentoryRequests/{requestId} {
+      allow read: if isAuthenticated() && (resource.data.menteeId == currentUserId() || resource.data.mentorId == currentUserId());
+      allow create: if isAuthenticated() && requestId == request.resource.data.menteeId + '__' + request.resource.data.mentorId &&
+        request.resource.data.menteeId == currentUserId() && request.resource.data.mentorId != currentUserId() &&
+        request.resource.data.mentorshipType == 'individual' && request.resource.data.status == 'pending' &&
+        request.resource.data.objectives is string && request.resource.data.objectives.size() >= 10 &&
+        exists(/databases/$(database)/documents/mentoryProfiles/$(request.resource.data.mentorId)) &&
+        get(/databases/$(database)/documents/mentoryProfiles/$(request.resource.data.mentorId)).data.isPublished == true;
+      allow update: if isAuthenticated() && request.resource.data.menteeId == resource.data.menteeId &&
+        request.resource.data.mentorId == resource.data.mentorId &&
+        ((resource.data.mentorId == currentUserId() && resource.data.status == 'pending' && request.resource.data.status in ['accepted','declined'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])) ||
+         (resource.data.menteeId == currentUserId() && resource.data.status == 'pending' && request.resource.data.status == 'withdrawn' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])) ||
+         (resource.data.menteeId == currentUserId() && resource.data.status in ['declined','withdrawn'] && request.resource.data.status == 'pending'));
+      allow delete: if false;
+    }
+    match /mentorships/{mentorshipId} {
+      allow read: if isAuthenticated() && currentUserId() in resource.data.participants;
+      allow create: if isAuthenticated() && existsAfter(/databases/$(database)/documents/mentoryRequests/$(mentorshipId)) &&
+        getAfter(/databases/$(database)/documents/mentoryRequests/$(mentorshipId)).data.status == 'accepted' &&
+        getAfter(/databases/$(database)/documents/mentoryRequests/$(mentorshipId)).data.mentorId == currentUserId() &&
+        request.resource.data.requestId == mentorshipId && request.resource.data.mentorId == currentUserId() &&
+        request.resource.data.participants.size() == 2 && currentUserId() in request.resource.data.participants;
+      allow update: if isAuthenticated() && currentUserId() in resource.data.participants &&
+        request.resource.data.participants == resource.data.participants && request.resource.data.mentorId == resource.data.mentorId &&
+        request.resource.data.menteeId == resource.data.menteeId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','chatId','updatedAt']) &&
+        (request.resource.data.status == resource.data.status || request.resource.data.status in ['active','paused','completed','terminated']);
+      allow delete: if false;
+    }
+    match /{mentoryItem}/{itemId} {
+      allow read: if mentoryItem in ['mentoryGoals','mentoryTasks','mentorySessions','mentoryActivities'] && isMentoryMember(resource.data.mentorshipId);
+      allow create: if mentoryItem in ['mentoryGoals','mentoryTasks','mentorySessions','mentoryActivities'] &&
+        request.resource.data.createdBy == currentUserId() && isMentoryMember(request.resource.data.mentorshipId) &&
+        (mentoryItem != 'mentoryActivities' || request.resource.data.summary is string);
+      allow update: if mentoryItem in ['mentoryGoals','mentoryTasks','mentorySessions'] &&
+        isMentoryMember(resource.data.mentorshipId) && request.resource.data.mentorshipId == resource.data.mentorshipId &&
+        request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
+    }
+    match /mentoryGroups/{groupId} {
+      allow read: if isAuthenticated() && (resource.data.status == 'open' || resource.data.ownerId == currentUserId() || isGroupMember(groupId));
+      allow create: if isAuthenticated() && request.resource.data.ownerId == currentUserId() && request.resource.data.status in ['open','closed'] && request.resource.data.capacity >= 2 && request.resource.data.capacity <= 100;
+      allow update: if isAuthenticated() && resource.data.ownerId == currentUserId() && request.resource.data.ownerId == currentUserId() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','description','objectives','capacity','format','status','updatedAt']);
+      allow delete: if false;
+    }
+    function isGroupMember(groupId) {
+      return isAuthenticated() && exists(/databases/$(database)/documents/mentoryGroupMemberships/$(groupId + '__' + currentUserId())) &&
+        get(/databases/$(database)/documents/mentoryGroupMemberships/$(groupId + '__' + currentUserId())).data.status == 'active';
+    }
+    match /mentoryGroupMemberships/{membershipId} {
+      allow read: if isAuthenticated() && (resource.data.userId == currentUserId() || get(/databases/$(database)/documents/mentoryGroups/$(resource.data.groupId)).data.ownerId == currentUserId());
+      allow create: if isAuthenticated() && request.resource.data.userId == currentUserId() && membershipId == request.resource.data.groupId + '__' + currentUserId() &&
+        exists(/databases/$(database)/documents/mentoryGroups/$(request.resource.data.groupId)) &&
+        get(/databases/$(database)/documents/mentoryGroups/$(request.resource.data.groupId)).data.status == 'open' &&
+        ((request.resource.data.role == 'mentor' && get(/databases/$(database)/documents/mentoryGroups/$(request.resource.data.groupId)).data.ownerId == currentUserId() && request.resource.data.status == 'active') ||
+         (request.resource.data.role == 'mentee' && request.resource.data.status == 'pending'));
+      allow update: if isAuthenticated() && resource.data.status == 'pending' && request.resource.data.groupId == resource.data.groupId && request.resource.data.userId == resource.data.userId &&
+        get(/databases/$(database)/documents/mentoryGroups/$(resource.data.groupId)).data.ownerId == currentUserId() && request.resource.data.status in ['active','declined'];
+      allow delete: if false;
+    }
+    match /mentoryProgrammes/{programmeId} {
+      allow read: if isAuthenticated() && (resource.data.status == 'open' || resource.data.organizerId == currentUserId() || exists(/databases/$(database)/documents/mentoryEnrollments/$(programmeId + '__' + currentUserId())));
+      allow create: if isAuthenticated() && request.resource.data.organizerId == currentUserId() && request.resource.data.capacity >= 1 && request.resource.data.capacity <= 500;
+      allow update: if isAuthenticated() && resource.data.organizerId == currentUserId() && request.resource.data.organizerId == currentUserId();
+      allow delete: if false;
+    }
+    match /mentoryApplications/{applicationId} {
+      allow read: if isAuthenticated() && (resource.data.applicantId == currentUserId() || get(/databases/$(database)/documents/mentoryProgrammes/$(resource.data.programmeId)).data.organizerId == currentUserId());
+      allow create: if isAuthenticated() && applicationId == request.resource.data.programmeId + '__' + currentUserId() && request.resource.data.applicantId == currentUserId() && request.resource.data.status == 'pending' &&
+        get(/databases/$(database)/documents/mentoryProgrammes/$(request.resource.data.programmeId)).data.status == 'open';
+      allow update: if isAuthenticated() && resource.data.status == 'pending' && request.resource.data.applicantId == resource.data.applicantId && request.resource.data.programmeId == resource.data.programmeId &&
+        get(/databases/$(database)/documents/mentoryProgrammes/$(resource.data.programmeId)).data.organizerId == currentUserId() && request.resource.data.status in ['accepted','declined'];
+      allow delete: if false;
+    }
+    match /mentoryEnrollments/{enrollmentId} {
+      allow read: if isAuthenticated() && (resource.data.participantId == currentUserId() || get(/databases/$(database)/documents/mentoryProgrammes/$(resource.data.programmeId)).data.organizerId == currentUserId());
+      allow create: if isAuthenticated() && enrollmentId == request.resource.data.programmeId + '__' + request.resource.data.participantId &&
+        existsAfter(/databases/$(database)/documents/mentoryApplications/$(enrollmentId)) && getAfter(/databases/$(database)/documents/mentoryApplications/$(enrollmentId)).data.status == 'accepted' &&
+        get(/databases/$(database)/documents/mentoryProgrammes/$(request.resource.data.programmeId)).data.organizerId == currentUserId();
+      allow update, delete: if false;
+    }
+    match /mentoryMilestones/{milestoneId} {
+      allow read: if isMentoryMember(resource.data.mentorshipId);
+      allow create: if isAuthenticated() && request.resource.data.createdBy == currentUserId() && isMentoryMember(request.resource.data.mentorshipId) && request.resource.data.title is string && request.resource.data.title.size() <= 160;
+      allow update: if isMentoryMember(resource.data.mentorshipId) && request.resource.data.mentorshipId == resource.data.mentorshipId && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.status in ['not_started','in_progress','completed'];
+      allow delete: if false;
+    }
+    match /{collectionName}/{document=**} {
+      allow read, write: if isPlatformAdmin() ||
+        (isAuthenticated() && collectionName in [
+          'activities', 'activityLogs', 'assignments',
+          'enrollments', 'hanna_queue', 'lessonHistory',
+          'messages', 'parentStudentLinks',
+          'quizAttempts', 'quiz_attempts', 'studentEnrollments', 'zoomLessons',
+          'students', 'teachers', 'parents', 'school_admins'
+        ]);
+    }
+  }
+}

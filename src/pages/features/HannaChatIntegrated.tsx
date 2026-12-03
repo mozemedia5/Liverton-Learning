@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
@@ -153,6 +153,7 @@ function SourceCard({ source, index, onOpen }: { source: HannaSource; index: num
 
 export default function HannaChatIntegrated() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { currentUser, userData, userRole } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [sessions, setSessions] = useState<ChatSession[]>([]);
@@ -202,6 +203,11 @@ export default function HannaChatIntegrated() {
   const visibleSessions = useMemo(() => filterHannaSessions(sessions, showArchivedSessions, searchQuery, currentUser?.uid || ''), [sessions, searchQuery, currentUser, showArchivedSessions]);
   const archivedSessionCount = useMemo(() => sessions.filter(session => session.archived).length, [sessions]);
   const latestHannaMessage = [...messages].reverse().find(m => m.senderRole === 'hanna');
+
+  useEffect(() => {
+    const prompt = (location.state as { hannaPrompt?: string } | null)?.hannaPrompt;
+    if (prompt) setInputValue(prompt);
+  }, [location.state]);
 
   useEffect(() => {
     if (!currentUser || legacyMigrationUserRef.current === currentUser.uid) return;

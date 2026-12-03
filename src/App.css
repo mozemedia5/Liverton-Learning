@@ -81,7 +81,7 @@ body { background:var(--liv-bg); color:var(--liv-ink); font-family:'DM Sans', sy
 .liv-sidebar { position:fixed; inset:0 auto 0 0; z-index:40; width:264px; padding:22px 16px 16px; display:flex; flex-direction:column; gap:18px; background:rgba(255,255,253,.92); border-right:1px solid var(--liv-line); transition:width .22s ease; }
 .liv-sidebar.is-collapsed { width:100px; padding-inline:12px; }
 .liv-sidebar-brand { display:flex; align-items:center; gap:10px; min-height:38px; padding:0 6px; }
-.liv-brand-mark { width:34px; height:34px; border-radius:12px; border:0; background:var(--liv-ink); color:#fff; font-weight:700; cursor:pointer; display:grid; place-items:center; overflow:hidden; padding:5px; }.liv-brand-mark img { width:100%; height:100%; object-fit:contain; border-radius:8px; display:block; }
+.liv-brand-mark { width:34px; height:34px; border-radius:12px; border:0; background:transparent; color:#fff; font-weight:700; cursor:pointer; display:grid; place-items:center; overflow:hidden; padding:5px; }.liv-brand-mark img { width:100%; height:100%; object-fit:contain; border-radius:8px; display:block; }
 .liv-sidebar-brand strong { display:block; font-family:'Space Grotesk',sans-serif; font-size:17px; letter-spacing:-.03em; }.liv-sidebar-brand span { display:block; font-size:10px; color:var(--liv-muted); margin-top:2px; }
 .liv-collapse { margin-left:auto; border:1px solid var(--liv-line); width:28px; height:28px; border-radius:9px; background:#fff; display:grid; place-items:center; color:var(--liv-muted); cursor:pointer; }
 .liv-workspace { display:flex; align-items:center; gap:10px; padding:11px; border:1px solid var(--liv-line); border-radius:17px; background:#fbfcf8; }.liv-workspace.is-collapsed { justify-content:center; padding:8px; }
@@ -1553,3 +1553,57 @@ body { font-family: 'Söhne', Inter, ui-sans-serif, system-ui, -apple-system, Bl
 .dark [class~="border-gray-200"], .dark [class~="border-slate-200"], .dark [class~="border-gray-100"] { border-color: rgba(255,255,255,.1) !important; }
 .dark :is(input, textarea, select):not(.liv-chat-textarea) { color: #ececec; border-color: rgba(255,255,255,.1); }
 .dark :is(input, textarea, select)::placeholder { color: #8e8ea0; opacity: 1; }
+
+/* Compact initial-content skeleton used while auth and lazy pages resolve. */
+.page-skeleton{display:grid;gap:16px;margin:10vh auto;max-width:1000px;padding:24px;width:90%}.skeleton-bar,.skeleton-grid i{animation:app-skeleton-pulse 1.4s ease-in-out infinite alternate;background:linear-gradient(90deg,#e9e9e5,#f2f2ef,#e9e9e5);background-size:200% 100%;border-radius:12px;display:block;height:18px}.skeleton-brand{height:30px;width:150px}.skeleton-heading{height:52px;margin-top:24px;width:55%}.skeleton-copy{width:82%}.skeleton-copy.short{width:55%}.skeleton-grid{display:grid;gap:16px;grid-template-columns:repeat(3,1fr);margin-top:22px}.skeleton-grid i{height:180px}@keyframes app-skeleton-pulse{to{opacity:.48}}.dark .skeleton-bar,.dark .skeleton-grid i{background:linear-gradient(90deg,#292c32,#363a41,#292c32)}@media(max-width:600px){.skeleton-grid{grid-template-columns:1fr 1fr}.skeleton-grid i:last-child{display:none}}
+
+
+/* White, unboxed branded launch screen shown only during initial auth resolution. */
+.golearn-launch-splash {
+  align-items: center;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  inset: 0;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  position: fixed;
+  z-index: 9999;
+}
+.golearn-launch-splash img {
+  display: block;
+  height: auto;
+  max-width: min(286px, 72vw);
+  object-fit: contain;
+  width: 286px;
+}
+.launch-indicator {
+  background: #ededed;
+  border-radius: 999px;
+  height: 3px;
+  margin-top: 30px;
+  overflow: hidden;
+  width: 42px;
+}
+.launch-indicator i {
+  animation: launch-progress 1.2s ease-in-out infinite;
+  background: #222;
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+  width: 45%;
+}
+@keyframes launch-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(240%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launch-indicator i { animation: none; transform: none; width: 100%; }
+}
+
+
+/* Dashboard home identity mark uses the supplied transparent script wordmark. */
+.dashboard-wordmark { display: block; max-width: min(156px, 52vw); }
+.dark .dashboard-wordmark { filter: invert(1); }

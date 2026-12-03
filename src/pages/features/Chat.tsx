@@ -80,6 +80,8 @@ export default function Chat() {
   const [isSearching, setIsSearching] = useState(false);
   const [loading, setLoading] = useState(true);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [messageError, setMessageError] = useState<string | null>(null);
+  const [messagesLoading, setMessagesLoading] = useState(false);
   
   // New feature states
   const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
@@ -207,14 +209,23 @@ export default function Chat() {
   useEffect(() => {
     if (!selectedChat) {
       setMessages([]);
+      setMessagesLoading(false);
+      setMessageError(null);
       return;
     }
 
+    setMessagesLoading(true);
+    setMessageError(null);
     const unsubscribe = listenToMessages(selectedChat.id, (updatedMessages) => {
       setMessages(updatedMessages);
+      setMessagesLoading(false);
+      setMessageError(null);
       if (currentUser && updatedMessages.some(m => !(m.readBy || []).includes(currentUser.uid))) {
         markChatAsRead(selectedChat.id, currentUser.uid);
       }
+    }, () => {
+      setMessagesLoading(false);
+      setMessageError('This conversation could not be loaded. Check your access and connection, then reopen it.');
     });
 
     return () => unsubscribe();
@@ -700,7 +711,10 @@ export default function Chat() {
               className="liv-chat-messages flex-1 overflow-y-auto p-4 space-y-1"
               style={getWallpaperStyle()}
             >
-              {messageGroups.map((group, groupIdx) => (
+              {messagesLoading && <p className="py-8 text-center text-sm text-gray-500" role="status">Loading conversation…</p>}
+              {messageError && <p className="py-8 text-center text-sm text-amber-700 dark:text-amber-300" role="alert">{messageError}</p>}
+              {!messagesLoading && !messageError && messages.length === 0 && <p className="py-8 text-center text-sm text-gray-500">No messages yet. Start the conversation below.</p>}
+              {!messageError && messageGroups.map((group, groupIdx) => (
                 <div key={groupIdx}>
                   {/* Date Separator */}
                   <DateSeparator dateLabel={group.dateLabel} />

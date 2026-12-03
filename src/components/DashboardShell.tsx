@@ -129,7 +129,7 @@ export function DashboardShell(props: {
             
             /**
              * Handle navigation based on item type
-             * Hanna AI dispatches custom event instead of navigating
+             * Hanna AI opens the single integrated Hanna experience
              */
             const onClick = () => {
               if (item.key === 'home') return navigate(routes.home);
@@ -137,12 +137,7 @@ export function DashboardShell(props: {
               if (item.key === 'documents') return navigate(routes.documents);
               if (item.key === 'chat') return navigate(routes.chat);
               if (item.key === 'announcements') return navigate(routes.announcements);
-              if (item.key === 'hanna') {
-                // Dispatch custom event for Hanna AI modal
-                const ev = new CustomEvent('open-hanna');
-                window.dispatchEvent(ev);
-                return;
-              }
+              if (item.key === 'hanna') return navigate('/features/hanna-ai');
             };
 
             return (

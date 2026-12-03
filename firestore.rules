@@ -174,14 +174,21 @@ service cloud.firestore {
         return isAuthenticated() && currentUserId() in chatData.participants;
       }
 
-      allow read: if isPlatformAdmin();
+      // Human conversations are private to participants, including for platform admins.
       allow read: if isChatParticipant(resource.data);
       allow create: if isAuthenticated() &&
         currentUserId() in request.resource.data.participants &&
         request.resource.data.participants.size() >= 2 &&
         request.resource.data.participants.size() <= 50;
       allow update: if isChatParticipant(resource.data) &&
-        request.resource.data.participants == resource.data.participants;
+        request.resource.data.participants == resource.data.participants &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'lastMessage', 'updatedAt', 'unreadCounts', 'pinnedBy'
+        ]) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastMessage']) ||
+          request.resource.data.lastMessage.senderId == currentUserId()) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pinnedBy']) ||
+          request.resource.data.pinnedBy.hasOnly(resource.data.participants));
       allow delete: if isChatParticipant(resource.data);
 
       match /messages/{messageId} {
@@ -305,7 +312,7 @@ service cloud.firestore {
         (isPlatformAdmin() || request.resource.data.visibility == 'private');
     }
     match /hannaChats/{chatId} {
-      allow read: if isPlatformAdmin();
+      // Hanna AI transcripts are private to their owner.
       allow read, write: if isAuthenticated() &&
         resource.data.userId == currentUserId();
       allow create: if isAuthenticated() &&
@@ -318,20 +325,17 @@ service cloud.firestore {
       }
     }
     match /hanna_chats/{chatId} {
-      allow read, write: if isPlatformAdmin() ||
-        (isAuthenticated() && resource.data.userId == currentUserId());
+      allow read, write: if isAuthenticated() && resource.data.userId == currentUserId();
       allow create: if isAuthenticated() &&
         request.resource.data.userId == currentUserId();
     }
     match /hanna_messages/{messageId} {
-      allow read: if isPlatformAdmin() ||
-        (isAuthenticated() &&
-          get(/databases/$(database)/documents/hanna_chats/$(resource.data.chatId)).data.userId == currentUserId());
+      allow read: if isAuthenticated() &&
+        get(/databases/$(database)/documents/hanna_chats/$(resource.data.chatId)).data.userId == currentUserId();
       allow create: if isAuthenticated() &&
         get(/databases/$(database)/documents/hanna_chats/$(request.resource.data.chatId)).data.userId == currentUserId();
-      allow update, delete: if isPlatformAdmin() ||
-        (isAuthenticated() &&
-          get(/databases/$(database)/documents/hanna_chats/$(resource.data.chatId)).data.userId == currentUserId());
+      allow update, delete: if isAuthenticated() &&
+        get(/databases/$(database)/documents/hanna_chats/$(resource.data.chatId)).data.userId == currentUserId();
     }
     function isTeamMember(teamId) {
       return isAuthenticated() &&
@@ -541,11 +545,6 @@ service cloud.firestore {
       allow update: if isAuthenticated() && resource.data.uid == currentUserId() && request.resource.data.uid == currentUserId();
       allow delete: if isAuthenticated() && resource.data.uid == currentUserId();
     }
-    match /chats/{chatId} {
-      allow read: if isAuthenticated() && currentUserId() in resource.data.participants;
-      allow create: if isAuthenticated() && currentUserId() in request.resource.data.participants;
-      allow update, delete: if isAuthenticated() && currentUserId() in resource.data.participants && currentUserId() in request.resource.data.participants;
-    }
     match /liveLessonArenaChats/{chatId} {
       allow read, write: if isAuthenticated();
     }
@@ -590,13 +589,26 @@ service cloud.firestore {
         request.resource.data.displayName is string && request.resource.data.displayName.size() <= 100 &&
         request.resource.data.headline is string && request.resource.data.headline.size() <= 140 &&
         request.resource.data.biography is string && request.resource.data.biography.size() <= 2000 &&
-        request.resource.data.expertise is list && request.resource.data.expertise.size() <= 12 && request.resource.data.isPublished is bool;
+        request.resource.data.expertise is list && request.resource.data.expertise.size() <= 12 &&
+        request.resource.data.isPublished is bool &&
+        (!('targetAudience' in request.resource.data) || (request.resource.data.targetAudience is list && request.resource.data.targetAudience.size() <= 12)) &&
+        (!('socialLinks' in request.resource.data) || request.resource.data.socialLinks is map) &&
+        (!('profileImageUrl' in request.resource.data) || request.resource.data.profileImageUrl is string) &&
+        (!('wallpaperUrl' in request.resource.data) || request.resource.data.wallpaperUrl is string) &&
+        (!('phoneNumber' in request.resource.data) || request.resource.data.phoneNumber is string) &&
+        (!('whatsappUsername' in request.resource.data) || request.resource.data.whatsappUsername is string);
       allow update: if isAuthenticated() && uid == currentUserId() && resource.data.ownerId == currentUserId() &&
         request.resource.data.ownerId == currentUserId() && request.resource.data.displayName is string &&
         request.resource.data.displayName.size() <= 100 && request.resource.data.headline is string &&
         request.resource.data.headline.size() <= 140 && request.resource.data.biography is string &&
         request.resource.data.biography.size() <= 2000 && request.resource.data.expertise is list &&
-        request.resource.data.expertise.size() <= 12 && request.resource.data.isPublished is bool;
+        request.resource.data.expertise.size() <= 12 && request.resource.data.isPublished is bool &&
+        (!('targetAudience' in request.resource.data) || (request.resource.data.targetAudience is list && request.resource.data.targetAudience.size() <= 12)) &&
+        (!('socialLinks' in request.resource.data) || request.resource.data.socialLinks is map) &&
+        (!('profileImageUrl' in request.resource.data) || request.resource.data.profileImageUrl is string) &&
+        (!('wallpaperUrl' in request.resource.data) || request.resource.data.wallpaperUrl is string) &&
+        (!('phoneNumber' in request.resource.data) || request.resource.data.phoneNumber is string) &&
+        (!('whatsappUsername' in request.resource.data) || request.resource.data.whatsappUsername is string);
       allow delete: if isAuthenticated() && uid == currentUserId();
     }
     match /mentoryRequests/{requestId} {

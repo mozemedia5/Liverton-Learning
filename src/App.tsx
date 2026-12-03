@@ -6,14 +6,12 @@ import AuthenticatedLayout from '@/components/AuthenticatedLayout';
 import { Toaster } from '@/components/ui/sonner';
 import { PWAInstallPrompt } from '@/components/PWAInstallPrompt';
 import { Analytics } from '@vercel/analytics/react';
-import LogoLoader from '@/components/LogoLoader';
 import RouteMetadata from '@/components/RouteMetadata';
 import { getDashboardRoute } from '@/lib/authNavigation';
 
 // Pages
 const LandingPage = lazy(() => import('@/pages/LandingPage'));
 const UnifiedDashboard = lazy(() => import('@/pages/UnifiedDashboard'));
-const RoleSelection = lazy(() => import('@/pages/RoleSelection'));
 const Login = lazy(() => import('@/pages/Login'));
 const Register = lazy(() => import('@/pages/register/Register'));
 const VerifyEmail = lazy(() => import('@/pages/register/VerifyEmail'));
@@ -78,6 +76,17 @@ import './gemini-theme.css';
  * @param children - The component to render if user is authenticated
  * @param allowedRoles - Optional array of roles allowed to access this route
  */
+function PageSkeleton() {
+  return <div className="page-skeleton" role="status" aria-label="Loading content" aria-busy="true"><span className="skeleton-bar skeleton-brand" /><span className="skeleton-bar skeleton-heading" /><span className="skeleton-bar skeleton-copy" /><span className="skeleton-bar skeleton-copy short" /><span className="skeleton-grid"><i /><i /><i /></span></div>;
+}
+
+function LaunchSplash() {
+  return <main className="golearn-launch-splash" role="status" aria-label="Launching GoLearn" aria-busy="true">
+    <img src="/golearn-wordmark.png" alt="GoLearn" width="286" height="111" />
+    <span className="launch-indicator" aria-hidden="true"><i /></span>
+  </main>;
+}
+
 function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: string[] }) {
   const { isAuthenticated, userRole, initialLoadComplete } = useAuth();
   const location = useLocation();
@@ -85,7 +94,7 @@ function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode;
   // Show loading animation during initial auth check
   // This prevents flash of login page for authenticated users
   if (!initialLoadComplete) {
-    return <LogoLoader message="Initializing..." />;
+    return <LaunchSplash />;
   }
 
   // Redirect unauthenticated users to login page, preserving the intended
@@ -122,7 +131,7 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   // Show loading animation during initial auth check
   // This prevents flash of landing page for authenticated users
   if (!initialLoadComplete) {
-    return <LogoLoader message="Initializing..." />;
+    return <LaunchSplash />;
   }
 
   // Redirect authenticated users: honor a preserved deep-link destination
@@ -152,7 +161,7 @@ function PublicAccessibleRoute({ children }: { children: React.ReactNode }) {
 
   // Show loading animation during initial auth check
   if (!initialLoadComplete) {
-    return <LogoLoader message="Initializing..." />;
+    return <LaunchSplash />;
   }
 
   return <>{children}</>;
@@ -168,11 +177,11 @@ function AppRoutes() {
   return (
     <>
       <RouteMetadata />
-      <Suspense fallback={<LogoLoader message="Loading page..." size="md" />} >
+      <Suspense fallback={<PageSkeleton />} >
       <Routes>
       {/* Public Routes - Accessible to all, but redirect authenticated users to dashboard */}
       <Route path="/" element={<PublicRoute><LandingPage /></PublicRoute>} />
-      <Route path="/get-started" element={<PublicRoute><RoleSelection /></PublicRoute>} />
+      <Route path="/get-started" element={<Navigate to="/register" replace />} />
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
       <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
       <Route path="/register/student" element={<Navigate to="/register?role=student" replace />} />

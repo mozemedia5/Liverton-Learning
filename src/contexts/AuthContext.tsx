@@ -38,6 +38,8 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const isPublicRegistrationRole = (role: unknown): role is Exclude<UserRole, 'platform_admin'> =>
+  role === 'student' || role === 'teacher' || role === 'school_admin' || role === 'parent';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
@@ -256,6 +258,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const register = async (email: string, password: string, userDataInput: Partial<User>): Promise<UserRole> => {
+    if (!isPublicRegistrationRole(userDataInput.role)) {
+      throw new Error('Please select a supported account type. Platform administrator accounts are provisioned separately.');
+    }
+    const publicRole = userDataInput.role;
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const { uid } = userCredential.user;
 
@@ -265,6 +271,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       emailVerified: userCredential.user.emailVerified,
       providerIds: userCredential.user.providerData.map((provider) => provider.providerId),
       ...userDataInput,
+      role: publicRole,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -296,7 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userDoc.exists()) {
       // It's a new user, we must write their profile!
       // If a role was provided, use it. Otherwise, default to 'student'
-      const assignedRole = role || 'student';
+      const assignedRole = isPublicRegistrationRole(role) ? role : 'student';
       const newUser: User = {
         uid: user.uid,
         email: getAuthenticatedEmail(user),
@@ -346,7 +353,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userDoc = await getDoc(userDocRef);
 
     if (!userDoc.exists()) {
-      const assignedRole = role || 'student';
+      const assignedRole = isPublicRegistrationRole(role) ? role : 'student';
       const newUser: User = {
         uid: user.uid,
         email: getAuthenticatedEmail(user),

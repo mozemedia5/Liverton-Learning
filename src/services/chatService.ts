@@ -412,7 +412,7 @@ export const listenToUserChats = (
 /**
  * Listen to messages in a chat
  */
-export const listenToMessages = (chatId: string, callback: (messages: Message[]) => void) => {
+export const listenToMessages = (chatId: string, callback: (messages: Message[]) => void, onError?: (error: Error) => void) => {
   const messagesRef = collection(db, 'chats', chatId, 'messages');
   const q = query(messagesRef, orderBy('createdAt', 'asc'));
 
@@ -429,6 +429,7 @@ export const listenToMessages = (chatId: string, callback: (messages: Message[])
     (error) => {
       console.error('Error listening to messages:', error);
       callback([]);
+      onError?.(error);
     }
   );
 };
