@@ -195,7 +195,7 @@ function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubm
     let active = true;
     setUsernameState('checking');
     const timer = window.setTimeout(() => {
-      void isMentorUsernameAvailable(username, userId)
+      void isMentorUsernameAvailable(username, userId, Boolean(profile))
         .then(available => { if (active) setUsernameState(available ? 'available' : 'unavailable'); })
         .catch(() => { if (active) setUsernameState('error'); });
     }, 350);
@@ -226,35 +226,44 @@ function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubm
     const errors: string[] = [];
     if (page === 0) {
       if (!draft.displayName.trim()) errors.push('Add your name.');
-      if (!isValidMentorUsername(draft.username || '')) errors.push('Choose a username with 5–30 letters, numbers, dots, underscores, or hyphens.');
-      else if (usernameState === 'idle' || usernameState === 'checking') errors.push('Wait for the username check to finish.');
-      else if (usernameState === 'error') errors.push('We could not check that username. Try again.');
-      else if (usernameState === 'unavailable') errors.push('That username is already in use. Choose another one.');
-      if (!draft.location?.trim()) errors.push('Add your city or location.');
-      if (!draft.biography.trim()) errors.push('Write a short About me introduction.');
+      if (!isValidMentorUsername(draft.username || '')) errors.push('Use a valid username.');
+      else if (usernameState === 'idle' || usernameState === 'checking') errors.push('Wait for the username check.');
+      else if (usernameState === 'error') errors.push('Try the username check again.');
+      else if (usernameState === 'unavailable') errors.push('Username taken. Choose another.');
+      if (!draft.location?.trim()) errors.push('Add your location.');
+      if (!draft.biography.trim()) errors.push('Add a short introduction.');
     }
     if (page === 1) {
-      if (!draft.headline.trim()) errors.push('Add your main mentoring focus.');
-      if (!draft.formats.length) errors.push('Choose a meeting format.');
-      if (!draft.expertise.length) errors.push('Choose at least one focus area.');
-      if (!draft.mentoringMethods?.length) errors.push('Choose at least one mentoring style.');
+      if (!draft.headline.trim()) errors.push('Add your focus.');
+      if (!draft.formats.length) errors.push('Choose a format.');
+      if (!draft.expertise.length) errors.push('Choose a focus area.');
+      if (!draft.mentoringMethods?.length) errors.push('Choose a mentoring style.');
     }
-    if (page === 2 && !draft.targetAudience?.length) errors.push('Choose at least one learner group.');
+    if (page === 2 && !draft.targetAudience?.length) errors.push('Choose a learner group.');
     if (page === 3) {
       const website = draft.socialLinks?.website?.trim() || '';
-      if (website && !isSecureUrl(website)) errors.push('Website links must begin with https://.');
-      if (draft.additionalLinks?.some(link => !isSecureUrl(link.url))) errors.push('Check that every extra website begins with https://.');
+      if (website && !isSecureUrl(website)) errors.push('Use a secure website link.');
+      if (draft.additionalLinks?.some(link => !isSecureUrl(link.url))) errors.push('Check your website links.');
       const pendingLink = additionalLabel.trim() || additionalUrl.trim();
-      if (pendingLink && (!additionalLabel.trim() || !isSecureUrl(additionalUrl))) errors.push('Finish the website name and https:// address, or clear both fields.');
+      if (pendingLink && (!additionalLabel.trim() || !isSecureUrl(additionalUrl))) errors.push('Complete or clear the extra link.');
     }
     return errors;
   };
   const currentStepErrors = validationErrorsForStep(step);
   const showStepErrors = attemptedStep === step;
+  const focusFirstInvalidField = () => {
+    window.requestAnimationFrame(() => {
+      const field = pageContentRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      if (!field) return;
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      field.focus({ preventScroll: true });
+      field.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+    });
+  };
   const nextStep = () => {
     if (currentStepErrors.length) {
       setAttemptedStep(step);
-      toast.error(currentStepErrors[0]);
+      focusFirstInvalidField();
       return;
     }
     setAttemptedStep(null);
@@ -265,7 +274,7 @@ function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubm
     const errors = validationErrorsForStep(3);
     if (errors.length) {
       setAttemptedStep(3);
-      toast.error(errors[0]);
+      focusFirstInvalidField();
       return;
     }
     if (saving) return;
@@ -275,23 +284,21 @@ function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubm
       try { localStorage.removeItem(`mentory-profile-draft:${userId}`); } catch { /* local storage may be unavailable */ }
       toast.success(profile ? 'Mentor profile updated' : 'Mentor profile published');
       setView('congratulations');
-    } catch (saveError) {
-      toast.error(saveError instanceof Error ? saveError.message : 'Your profile could not be saved. Please try again.');
+    } catch {
+      toast.error('Could not save profile. Try again.');
     } finally {
       setSaving(false);
     }
   };
   const addAdditionalLink = () => {
-    if (!additionalLabel.trim() || !isSecureUrl(additionalUrl)) { setAttemptedStep(3); toast.error('Add a link name and a URL beginning with https://'); return; }
+    if (!additionalLabel.trim() || !isSecureUrl(additionalUrl)) { setAttemptedStep(3); focusFirstInvalidField(); return; }
     update('additionalLinks', [...(draft.additionalLinks || []), { label: additionalLabel.trim(), url: additionalUrl.trim() }]);
     setAdditionalLabel('');
     setAdditionalUrl('');
     setAttemptedStep(null);
   };
 
-  const pageNames = ['About me', 'Mentorship areas', 'Learners', 'Social links'];
   const pageDescriptions = ['Tell us about you, your experience and how you can help learners.', 'Choose the topics and ways you can guide learners.', 'Choose the learners you can support.', 'Add the links learners can use to reach you.'];
-  const progressPercent = Math.round(((step + 1) / 4) * 100);
   const usernameMessage = usernameState === 'checking' ? 'Checking…' : usernameState === 'available' ? 'Available' : usernameState === 'unavailable' ? 'Taken' : usernameState === 'error' ? 'Check failed' : '5–30 characters';
 
   return <div className="fixed inset-0 z-[70] bg-white dark:bg-slate-950">
@@ -307,55 +314,83 @@ function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubm
 
       {view === 'form' && <>
       <header className="shrink-0 border-b border-slate-200 px-6 py-4 dark:border-slate-800 sm:px-10 lg:px-16">
-        <div className="mb-4 flex items-center justify-between gap-4"><p className="text-sm font-medium text-slate-500">Mentory</p><button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">Close setup</button></div>
-        <MentorProgress value={progressPercent} label={pageNames[step]}/>
+        <div className="flex items-center justify-between gap-4"><p className="text-sm font-medium text-slate-500">Mentory</p><button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">Close setup</button></div>
       </header>
 
       <main ref={pageContentRef} className="mentor-wizard-content min-h-0 w-full flex-1 overflow-y-auto px-6 py-8 sm:px-10 sm:py-10 lg:px-16 lg:py-12">
-        <div aria-live="polite" className="mx-auto mb-7 w-full max-w-4xl">
-          <p className={`text-sm font-medium ${showStepErrors && currentStepErrors.length ? 'text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'}`}>{showStepErrors && currentStepErrors.length ? `Please address ${currentStepErrors.length} item${currentStepErrors.length === 1 ? '' : 's'} below.` : 'Your progress is saved automatically.'}</p>
-          {showStepErrors && currentStepErrors.length > 0 && <ul role="alert" className="mt-2 space-y-1 text-base text-rose-700 dark:text-rose-300">{currentStepErrors.map(error => <li key={error}>{error}</li>)}</ul>}
-        </div>
+        <p className="mx-auto mb-7 w-full max-w-4xl text-sm text-slate-500 dark:text-slate-400">Your progress is saved automatically.</p>
         {step === 0 && <section key={step} data-direction={transitionDirection} className="mentor-step-page mx-auto w-full max-w-4xl space-y-8">
           <header><h1 id="mentor-page-title" ref={pageTitleRef} tabIndex={-1} className="text-3xl font-normal tracking-tight text-slate-950 outline-none dark:text-white sm:text-4xl">About me</h1><p className="mt-2 text-base text-slate-600 dark:text-slate-300 sm:text-lg">{pageDescriptions[0]}</p></header>
           <section className="flex items-center gap-5"><ProfilePhotoUpload value={draft.profileImageUrl || ''} uploading={uploading} onUploading={setUploading} onChange={value => update('profileImageUrl', value)}/><div><h3 className="text-lg font-semibold text-slate-900 dark:text-white">Profile photo</h3><p className="mt-1 text-base text-slate-600 dark:text-slate-300">A clear portrait helps learners recognize you.</p></div></section>
           <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
-            <Field label="Name shown on your profile"><input className={wizardInput} aria-invalid={showStepErrors && !draft.displayName.trim()} required maxLength={100} value={draft.displayName} onChange={event => update('displayName', event.target.value)} placeholder="Your name"/></Field>
-            <div className="space-y-1.5 text-base font-medium text-slate-800 dark:text-slate-200"><label className="block" htmlFor="mentor-username">Mentor username</label><span className="relative block"><span className="absolute left-4 top-1/2 -translate-y-1/2 text-base text-slate-400">@</span><input id="mentor-username" aria-describedby="mentor-username-status" className={`${wizardInput} pl-10 pr-36`} aria-invalid={showStepErrors && (!isValidMentorUsername(draft.username || '') || usernameState !== 'available')} required minLength={5} maxLength={30} value={draft.username || ''} onChange={event => { setUsernameState('idle'); update('username', event.target.value.replace(/^@+/, '').toLowerCase()); }} placeholder="yourname"/><span id="mentor-username-status" aria-live="polite" className={`absolute right-3 top-1/2 -translate-y-1/2 text-sm font-medium ${usernameState === 'available' ? 'text-emerald-700' : usernameState === 'unavailable' || usernameState === 'error' ? 'text-rose-600' : 'text-slate-500'}`}>{usernameMessage}</span></span>{usernameState === 'error' && <button type="button" onClick={() => setUsernameRetry(current => current + 1)} className="text-sm font-medium text-slate-600 underline underline-offset-2 dark:text-slate-300">Try the check again</button>}</div>
-            <Field label="City, town, or location"><input className={wizardInput} aria-invalid={showStepErrors && !draft.location?.trim()} required maxLength={120} value={draft.location || ''} onChange={event => update('location', event.target.value)} placeholder="e.g. Kampala"/></Field>
+            <Field label="Name shown on your profile"><input className={wizardInput} aria-invalid={showStepErrors && !draft.displayName.trim()} required maxLength={100} value={draft.displayName} onChange={event => update('displayName', event.target.value)} placeholder="Your name"/><InlineIssue show={showStepErrors && !draft.displayName.trim()}>Required.</InlineIssue></Field>
+            <div className="space-y-1.5 text-base font-medium text-slate-800 dark:text-slate-200">
+              <label className="block" htmlFor="mentor-username">Mentor username</label>
+              <span className="relative block"><span className="absolute left-4 top-1/2 -translate-y-1/2 text-base text-slate-400">@</span><input id="mentor-username" aria-describedby="mentor-username-status" className={`${wizardInput} pl-10 pr-36`} aria-invalid={showStepErrors && (!isValidMentorUsername(draft.username || '') || usernameState !== 'available')} required minLength={5} maxLength={30} value={draft.username || ''} onChange={event => { setUsernameState('idle'); update('username', event.target.value.replace(/^@+/, '').toLowerCase()); }} placeholder="yourname"/><span id="mentor-username-status" aria-live="polite" className={`absolute right-3 top-1/2 -translate-y-1/2 text-sm font-medium ${usernameState === 'available' ? 'text-emerald-700' : usernameState === 'unavailable' || usernameState === 'error' ? 'text-rose-600' : 'text-slate-500'}`}>{usernameMessage}</span></span>
+              <InlineIssue show={showStepErrors && !isValidMentorUsername(draft.username || '')}>Use 5–30 valid characters.</InlineIssue>
+              <InlineIssue show={showStepErrors && isValidMentorUsername(draft.username || '') && usernameState === 'unavailable'}>Taken. Choose another.</InlineIssue>
+              <InlineIssue show={showStepErrors && usernameState === 'error'}>Check failed. Retry.</InlineIssue>
+              {usernameState === 'error' && <button type="button" onClick={() => setUsernameRetry(current => current + 1)} className="text-sm font-medium text-slate-600 underline underline-offset-2 dark:text-slate-300">Retry</button>}
+            </div>
+            <Field label="City, town, or location"><input className={wizardInput} aria-invalid={showStepErrors && !draft.location?.trim()} required maxLength={120} value={draft.location || ''} onChange={event => update('location', event.target.value)} placeholder="e.g. Kampala"/><InlineIssue show={showStepErrors && !draft.location?.trim()}>Required.</InlineIssue></Field>
             <Field label="Country or region"><input className={wizardInput} maxLength={100} value={draft.region || ''} onChange={event => update('region', event.target.value)} placeholder="e.g. Uganda"/></Field>
             <Field label="Years of experience"><input className={wizardInput} required type="number" min="0" max="60" value={draft.experienceYears} onChange={event => update('experienceYears', Number(event.target.value))}/></Field>
           </div>
-          <Field label="About me"><textarea className={`${wizardInput} min-h-40 resize-y`} aria-invalid={showStepErrors && !draft.biography.trim()} required maxLength={2000} value={draft.biography} onChange={event => update('biography', event.target.value)} placeholder="Share your background and how you help learners make progress."/></Field>
+          <Field label="About me"><textarea className={`${wizardInput} min-h-40 resize-y`} aria-invalid={showStepErrors && !draft.biography.trim()} required maxLength={2000} value={draft.biography} onChange={event => update('biography', event.target.value)} placeholder="Share your background and how you help learners make progress."/><InlineIssue show={showStepErrors && !draft.biography.trim()}>Add a short introduction.</InlineIssue></Field>
         </section>}
 
         {step === 1 && <section key={step} data-direction={transitionDirection} className="mentor-step-page mx-auto w-full max-w-5xl space-y-8">
           <header><h1 id="mentor-page-title" ref={pageTitleRef} tabIndex={-1} className="text-3xl font-normal tracking-tight text-slate-950 outline-none dark:text-white sm:text-4xl">Mentorship areas</h1><p className="mt-2 text-base text-slate-600 dark:text-slate-300 sm:text-lg">{pageDescriptions[1]}</p></header>
-          <Field label="Main mentoring focus"><input className={wizardInput} aria-invalid={showStepErrors && !draft.headline.trim()} required maxLength={140} value={draft.headline} onChange={event => update('headline', event.target.value)} placeholder="e.g. Chemistry, software, career growth"/></Field>
+          <Field label="Main mentoring focus"><input className={wizardInput} aria-invalid={showStepErrors && !draft.headline.trim()} required maxLength={140} value={draft.headline} onChange={event => update('headline', event.target.value)} placeholder="e.g. Chemistry, software, career growth"/><InlineIssue show={showStepErrors && !draft.headline.trim()}>Add your focus.</InlineIssue></Field>
           <div className="grid gap-10 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,.8fr)]">
             <section>
               <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-xl font-semibold text-slate-900 dark:text-white">Focus areas</h3><p className="mt-1 text-base text-slate-600 dark:text-slate-300">Choose up to 12 topics.</p></div><span className="text-base text-slate-500">{draft.expertise.length}/12</span></div>
               <label className="mt-4 flex items-center gap-3 border-b border-slate-300 py-3 dark:border-slate-700"><Search size={20} className="text-slate-500"/><input className="w-full bg-transparent py-2 text-base outline-none dark:text-white" value={topicSearch} onChange={event => setTopicSearch(event.target.value)} placeholder="Search topics"/><span className="sr-only">Search mentoring topics</span></label>
               <div className="mt-4 flex flex-wrap gap-2">{draft.expertise.map(topic => <button key={topic} type="button" onClick={() => toggleList('expertise', topic, 12)} className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-sm font-medium text-slate-800 dark:bg-slate-800 dark:text-slate-100">{topic}<X size={15}/></button>)}</div>
               <div className="mt-4 space-y-1">{matchingGroups.map((group, index) => <details key={group.name} open={Boolean(topicQuery) || (!topicQuery && index === 0)} className="border-b border-slate-200 py-2 dark:border-slate-800"><summary className="flex cursor-pointer list-none items-center justify-between py-3 text-base font-medium text-slate-800 dark:text-slate-100">{group.name}<ChevronDown size={18}/></summary><div className="flex flex-wrap gap-2 pb-4">{group.topics.map(topic => <button key={topic} type="button" disabled={draft.expertise.length >= 12 && !draft.expertise.includes(topic)} onClick={() => toggleList('expertise', topic, 12)} className={`rounded-full border px-3 py-2 text-sm disabled:opacity-40 ${draft.expertise.includes(topic) ? 'border-emerald-700 bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100' : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'}`}>{topic}</button>)}</div></details>)}</div>
+              <InlineIssue show={showStepErrors && !draft.expertise.length}>Choose a focus area.</InlineIssue>
             </section>
             <section className="space-y-8">
-              <div><h3 className="text-xl font-semibold text-slate-900 dark:text-white">Meeting format</h3><p className="mt-1 text-base text-slate-600 dark:text-slate-300">Select one or both.</p><div className="mt-3 flex flex-wrap gap-5">{(['online', 'in_person'] as const).map(format => <label key={format} className="flex cursor-pointer items-center gap-3 py-2 text-base text-slate-800 dark:text-slate-200"><input type="checkbox" checked={draft.formats.includes(format)} aria-invalid={showStepErrors && !draft.formats.length} onChange={() => toggleFormat(format)} className="h-5 w-5 accent-slate-900"/>{format === 'online' ? 'Online' : 'In person'}</label>)}</div></div>
-              <div><h3 className="text-xl font-semibold text-slate-900 dark:text-white">Mentoring style</h3><p className="mt-1 text-base text-slate-600 dark:text-slate-300">Select all that fit.</p><div className="mt-2">{MENTOR_METHODS.map(method => <label key={method} className="flex cursor-pointer items-center gap-3 border-b border-slate-200 py-3 text-base text-slate-700 dark:border-slate-800 dark:text-slate-300"><input type="checkbox" checked={draft.mentoringMethods?.includes(method)} aria-invalid={showStepErrors && !draft.mentoringMethods?.length} onChange={() => toggleList('mentoringMethods', method, 7)} className="h-5 w-5 accent-slate-900"/>{method}</label>)}</div></div>
+              <div><h3 className="text-xl font-semibold text-slate-900 dark:text-white">Meeting format</h3><p className="mt-1 text-base text-slate-600 dark:text-slate-300">Select one or both.</p><div className="mt-3 flex flex-wrap gap-5">{(['online', 'in_person'] as const).map(format => <label key={format} className="flex cursor-pointer items-center gap-3 py-2 text-base text-slate-800 dark:text-slate-200"><input type="checkbox" checked={draft.formats.includes(format)} aria-invalid={showStepErrors && !draft.formats.length} onChange={() => toggleFormat(format)} className="h-5 w-5 accent-slate-900"/>{format === 'online' ? 'Online' : 'In person'}</label>)}</div><InlineIssue show={showStepErrors && !draft.formats.length}>Choose a format.</InlineIssue></div>
+              <div><h3 className="text-xl font-semibold text-slate-900 dark:text-white">Mentoring style</h3><p className="mt-1 text-base text-slate-600 dark:text-slate-300">Select all that fit.</p><div className="mt-2">{MENTOR_METHODS.map(method => <label key={method} className="flex cursor-pointer items-center gap-3 border-b border-slate-200 py-3 text-base text-slate-700 dark:border-slate-800 dark:text-slate-300"><input type="checkbox" checked={draft.mentoringMethods?.includes(method)} aria-invalid={showStepErrors && !draft.mentoringMethods?.length} onChange={() => toggleList('mentoringMethods', method, 7)} className="h-5 w-5 accent-slate-900"/>{method}</label>)}</div><InlineIssue show={showStepErrors && !draft.mentoringMethods?.length}>Choose a style.</InlineIssue></div>
             </section>
           </div>
         </section>}
 
         {step === 2 && <section key={step} data-direction={transitionDirection} className="mentor-step-page mx-auto w-full max-w-5xl space-y-8">
           <header><h1 id="mentor-page-title" ref={pageTitleRef} tabIndex={-1} className="text-3xl font-normal tracking-tight text-slate-950 outline-none dark:text-white sm:text-4xl">Learners</h1><p className="mt-2 text-base text-slate-600 dark:text-slate-300 sm:text-lg">{pageDescriptions[2]}</p></header>
-          <div className="grid gap-x-10 md:grid-cols-2 xl:grid-cols-3">{MENTORY_AUDIENCES.map(audience => <label key={audience} className={`flex cursor-pointer items-center gap-4 border-b border-slate-200 py-5 text-base transition dark:border-slate-800 sm:text-lg ${draft.targetAudience?.includes(audience) ? 'font-semibold text-slate-950 dark:text-white' : 'text-slate-700 dark:text-slate-300'}`}><input type="checkbox" checked={draft.targetAudience?.includes(audience)} aria-invalid={showStepErrors && !draft.targetAudience?.length} onChange={() => toggleList('targetAudience', audience, 12)} className="h-5 w-5 accent-slate-900"/>{audience}</label>)}</div>
+          <div className="grid gap-x-10 md:grid-cols-2 xl:grid-cols-3">{MENTORY_AUDIENCES.map(audience => <label key={audience} className={`flex cursor-pointer items-center gap-4 border-b border-slate-200 py-5 text-base transition dark:border-slate-800 sm:text-lg ${draft.targetAudience?.includes(audience) ? 'font-semibold text-slate-950 dark:text-white' : 'text-slate-700 dark:text-slate-300'}`}><input type="checkbox" checked={draft.targetAudience?.includes(audience)} aria-invalid={showStepErrors && !draft.targetAudience?.length} onChange={() => toggleList('targetAudience', audience, 12)} className="h-5 w-5 accent-slate-900"/>{audience}</label>)}<InlineIssue className="col-span-full" show={showStepErrors && !draft.targetAudience?.length}>Choose a learner group.</InlineIssue></div>
         </section>}
 
         {step === 3 && <section key={step} data-direction={transitionDirection} className="mentor-step-page mx-auto w-full max-w-4xl space-y-8">
           <header><h1 id="mentor-page-title" ref={pageTitleRef} tabIndex={-1} className="text-3xl font-normal tracking-tight text-slate-950 outline-none dark:text-white sm:text-4xl">Social links</h1><p className="mt-2 text-base text-slate-600 dark:text-slate-300 sm:text-lg">{pageDescriptions[3]}</p></header>
           <Field label="Phone number for calls (optional)"><input className={wizardInput} type="tel" autoComplete="tel" maxLength={40} value={draft.phoneNumber || ''} onChange={event => update('phoneNumber', event.target.value)} placeholder="Include country code, e.g. +256"/></Field>
-          <section><h3 className="text-xl font-semibold text-slate-900 dark:text-white">Choose social links</h3><p className="mt-1 text-base text-slate-600 dark:text-slate-300">Only selected links appear on your profile.</p><div className="mt-3 grid gap-x-10 md:grid-cols-2">{EDITABLE_SOCIALS.map(({ key, label }) => { const selected = Object.prototype.hasOwnProperty.call(draft.socialLinks || {}, key); return <label key={key} className="border-b border-slate-200 py-4 dark:border-slate-800"><span className="flex cursor-pointer items-center gap-3 text-base text-slate-800 dark:text-slate-200"><input type="checkbox" checked={selected} onChange={() => toggleSocial(key)} className="h-5 w-5 accent-slate-900"/>{label}</span>{selected && <input className={`${wizardInput} mt-3`} aria-invalid={showStepErrors && key === 'website' && Boolean(draft.socialLinks?.website?.trim()) && !isSecureUrl(draft.socialLinks?.website || '')} aria-label={`${label} link or username`} placeholder={key === 'website' ? 'https://example.com' : key === 'whatsapp' ? 'Username, number, or wa.me link' : `${label} URL or username`} value={draft.socialLinks?.[key] || ''} onChange={event => update('socialLinks', { ...draft.socialLinks, [key]: event.target.value })}/>}</label>; })}</div></section>
-          <section><h3 className="text-xl font-semibold text-slate-900 dark:text-white">Another website</h3><p className="mt-1 text-base text-slate-600 dark:text-slate-300">Add a name and an https:// link.</p><div className="mt-3 grid gap-3 md:grid-cols-[.65fr_1fr_auto]"><input className={wizardInput} aria-invalid={showStepErrors && Boolean(additionalUrl.trim()) && !additionalLabel.trim()} value={additionalLabel} onChange={event => setAdditionalLabel(event.target.value)} placeholder="Link name" aria-label="Additional link name"/><input className={wizardInput} aria-invalid={showStepErrors && Boolean(additionalLabel.trim() || additionalUrl.trim()) && !isSecureUrl(additionalUrl)} type="url" value={additionalUrl} onChange={event => setAdditionalUrl(event.target.value)} placeholder="https://example.com" aria-label="Additional website URL"/><button type="button" onClick={addAdditionalLink} className="min-h-12 px-4 text-base font-medium text-slate-800 underline underline-offset-4 dark:text-slate-200">Add link</button></div>{Boolean(draft.additionalLinks?.length) && <div className="mt-3">{draft.additionalLinks?.map((link, index) => <div key={`${link.label}-${index}`} className="flex items-center justify-between gap-3 border-b border-slate-200 py-3 text-base dark:border-slate-800"><span className="truncate"><strong>{link.label}</strong> · {link.url}</span><button type="button" aria-label={`Remove ${link.label}`} onClick={() => update('additionalLinks', (draft.additionalLinks || []).filter((_, itemIndex) => itemIndex !== index))}><X size={18}/></button></div>)}</div>}</section>
+          <section>
+            <h3 className="text-xl font-semibold text-slate-900 dark:text-white">Choose social links</h3>
+            <p className="mt-1 text-base text-slate-600 dark:text-slate-300">Only selected links appear on your profile.</p>
+            <div className="mt-3 grid gap-x-10 md:grid-cols-2">
+              {EDITABLE_SOCIALS.map(({ key, label }) => {
+                const selected = Object.prototype.hasOwnProperty.call(draft.socialLinks || {}, key);
+                const invalidWebsite = key === 'website' && Boolean(draft.socialLinks?.website?.trim()) && !isSecureUrl(draft.socialLinks?.website || '');
+                return <div key={key} className="border-b border-slate-200 py-4 dark:border-slate-800">
+                  <label className="flex cursor-pointer items-center gap-3 text-base text-slate-800 dark:text-slate-200"><input type="checkbox" checked={selected} onChange={() => toggleSocial(key)} className="h-5 w-5 accent-slate-900"/>{label}</label>
+                  {selected && <input className={`${wizardInput} mt-3`} aria-invalid={showStepErrors && invalidWebsite} aria-label={`${label} link or username`} placeholder={key === 'website' ? 'https://example.com' : key === 'whatsapp' ? 'Username, number, or wa.me link' : `${label} URL or username`} value={draft.socialLinks?.[key] || ''} onChange={event => update('socialLinks', { ...draft.socialLinks, [key]: event.target.value })}/>}
+                  <InlineIssue show={showStepErrors && invalidWebsite}>Use https://.</InlineIssue>
+                </div>;
+              })}
+            </div>
+          </section>
+          <section>
+            <h3 className="text-xl font-semibold text-slate-900 dark:text-white">Another website</h3>
+            <p className="mt-1 text-base text-slate-600 dark:text-slate-300">Add a name and an https:// link.</p>
+            <div className="mt-3 grid gap-3 md:grid-cols-[.65fr_1fr_auto]">
+              <input className={wizardInput} aria-invalid={showStepErrors && Boolean(additionalUrl.trim()) && !additionalLabel.trim()} value={additionalLabel} onChange={event => setAdditionalLabel(event.target.value)} placeholder="Link name" aria-label="Additional link name"/>
+              <input className={wizardInput} aria-invalid={showStepErrors && Boolean(additionalLabel.trim() || additionalUrl.trim()) && !isSecureUrl(additionalUrl)} type="url" value={additionalUrl} onChange={event => setAdditionalUrl(event.target.value)} placeholder="https://example.com" aria-label="Additional website URL"/>
+              <button type="button" onClick={addAdditionalLink} className="min-h-12 px-4 text-base font-medium text-slate-800 underline underline-offset-4 dark:text-slate-200">Add link</button>
+            </div>
+            <InlineIssue show={showStepErrors && (Boolean(additionalLabel.trim() || additionalUrl.trim()) && (!additionalLabel.trim() || !isSecureUrl(additionalUrl)) || Boolean(draft.additionalLinks?.some(link => !isSecureUrl(link.url))))}>Complete or fix the extra link.</InlineIssue>
+            {Boolean(draft.additionalLinks?.length) && <div className="mt-3">{draft.additionalLinks?.map((link, index) => <div key={`${link.label}-${index}`} className="flex items-center justify-between gap-3 border-b border-slate-200 py-3 text-base dark:border-slate-800"><span className="truncate"><strong>{link.label}</strong> · {link.url}</span><button type="button" aria-label={`Remove ${link.label}`} onClick={() => update('additionalLinks', (draft.additionalLinks || []).filter((_, itemIndex) => itemIndex !== index))}><X size={18}/></button></div>)}</div>}
+          </section>
           <p className="border-l-2 border-slate-300 pl-4 text-base leading-7 text-slate-600 dark:border-slate-700 dark:text-slate-300">Your public profile is visible to signed-in GoLearn members. Private mentorship requests and workspaces stay private.</p>
         </section>}
       </main>
@@ -367,7 +402,6 @@ function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubm
       </>}
 
       {view === 'congratulations' && <>
-        <header className="shrink-0 border-b border-slate-200 px-6 py-4 dark:border-slate-800 sm:px-10 lg:px-16"><MentorProgress value={100} label="Profile complete"/></header>
         <main className="mentor-completion-screen grid min-h-0 flex-1 place-items-center overflow-y-auto px-6 py-10 sm:px-10">
           <div className="mentor-screen-copy w-full max-w-2xl">
             <p className="text-sm font-medium tracking-wide text-emerald-800 dark:text-emerald-300">Mentory</p>
@@ -379,7 +413,6 @@ function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubm
       </>}
 
       {view === 'overview' && <>
-        <header className="shrink-0 border-b border-slate-200 px-6 py-4 dark:border-slate-800 sm:px-10 lg:px-16"><MentorProgress value={100} label="Profile ready"/></header>
         <main className="mentor-overview-screen min-h-0 flex-1 overflow-y-auto px-6 py-8 sm:px-10 sm:py-10">
           <div className="mx-auto w-full max-w-3xl">
             <h1 id="mentor-wizard-title" className="text-3xl font-normal tracking-tight text-slate-950 dark:text-white sm:text-4xl">Profile overview</h1>
@@ -421,12 +454,8 @@ function ProfilePrompt({ hasSavedDraft, onClose, onProceed }: { hasSavedDraft: b
   </div>;
 }
 
-function MentorProgress({ value, label }: { value: number; label: string }) {
-  const progress = Math.max(0, Math.min(100, value));
-  return <div className="mentor-progress-wrap">
-    <div className="mb-2 flex items-center justify-between gap-3 text-sm"><span className="font-medium text-slate-700 dark:text-slate-200">{label}</span><span className="tabular-nums text-slate-500 dark:text-slate-400">{progress}%</span></div>
-    <div className="mentor-progress-track" role="progressbar" aria-label="Mentor profile setup progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`${progress}% complete`}><div className="mentor-progress-fill" style={{ width: `${progress}%` }}/></div>
-  </div>;
+function InlineIssue({ show, children, className = '' }: { show: boolean; children: React.ReactNode; className?: string }) {
+  return show ? <p role="alert" className={`mt-1 text-xs font-medium text-rose-700 dark:text-rose-300 ${className}`}>{children}</p> : null;
 }
 
 function ProfilePhotoUpload({ value, uploading, onUploading, onChange }: { value: string; uploading: boolean; onUploading: (value: boolean) => void; onChange: (value: string) => void }) {

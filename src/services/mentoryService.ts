@@ -28,15 +28,15 @@ async function findPublishedMentorUsernameOwners(username: string): Promise<stri
   ]);
   return [...new Set([...byNormalizedUsername.docs, ...byLegacyUsername.docs].map(profile => profile.id))];
 }
-export async function isMentorUsernameAvailable(rawUsername: string, uid: string): Promise<boolean> {
+export async function isMentorUsernameAvailable(rawUsername: string, uid: string, allowOwnExisting = false): Promise<boolean> {
   requireUser(uid);
   const username = normalizeMentorUsername(rawUsername);
   if (!isValidMentorUsername(username)) return false;
   const claim = await getDoc(doc(db, 'mentoryUsernames', username));
   const claimOwnerId = claim.exists() ? String(claim.data().ownerId || '') : null;
-  if (claimOwnerId !== null && claimOwnerId !== uid) return false;
+  if (claimOwnerId !== null && (!allowOwnExisting || claimOwnerId !== uid)) return false;
   const legacyOwners = await findPublishedMentorUsernameOwners(username);
-  return isMentorUsernameAvailableForUser(uid, claimOwnerId, legacyOwners);
+  return isMentorUsernameAvailableForUser(uid, claimOwnerId, legacyOwners, allowOwnExisting);
 }
 export async function saveMentorProfile(uid: string, data: MentorProfile): Promise<void> {
   requireUser(uid); const error = validateMentorProfile(data); if (error) throw new Error(error);
@@ -51,7 +51,7 @@ export async function saveMentorProfile(uid: string, data: MentorProfile): Promi
     const previousUsername = normalizeMentorUsername(String(existingProfile.data()?.usernameLower || existingProfile.data()?.username || ''));
     const previousClaimRef = previousUsername && previousUsername !== username ? doc(db, 'mentoryUsernames', previousUsername) : null;
     const previousClaim = previousClaimRef ? await transaction.get(previousClaimRef) : null;
-    if (newClaim.exists() && newClaim.data().ownerId !== uid) throw new Error('That mentor username is not available. Please choose another one.');
+    if (newClaim.exists() && (newClaim.data().ownerId !== uid || !existingProfile.exists())) throw new Error('That mentor username is not available. Please choose another one.');
     if (previousClaimRef && previousClaim?.exists() && previousClaim.data()?.ownerId === uid) transaction.delete(previousClaimRef);
     transaction.set(claimRef, { ownerId: uid, username, updatedAt: serverTimestamp() });
     transaction.set(profileRef, {

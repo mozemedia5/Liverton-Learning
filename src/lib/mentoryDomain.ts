@@ -20,9 +20,10 @@ export function isValidMentorUsername(raw: string): boolean {
   return /^[a-z0-9][a-z0-9._-]{4,29}$/.test(normalizeMentorUsername(raw));
 }
 
-export function isMentorUsernameAvailableForUser(currentUserId: string, claimOwnerId: string | null, profileOwnerIds: string[]): boolean {
-  if (claimOwnerId !== null && claimOwnerId !== currentUserId) return false;
-  return profileOwnerIds.every(ownerId => ownerId === currentUserId);
+export function isMentorUsernameAvailableForUser(currentUserId: string, claimOwnerId: string | null, profileOwnerIds: string[], allowOwnExisting = false): boolean {
+  const claimAvailable = claimOwnerId === null || (allowOwnExisting && claimOwnerId === currentUserId);
+  const profilesAvailable = profileOwnerIds.every(ownerId => allowOwnExisting && ownerId === currentUserId);
+  return claimAvailable && profilesAvailable;
 }
 
 export function validateRequest(input: { objectives: string; expectations: string; relevantBackground: string; message: string }): string | null {

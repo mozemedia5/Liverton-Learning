@@ -24,11 +24,12 @@ describe('Mentory domain', () => {
   expect(isValidMentorUsername('ab')).toBe(false);
   expect(isValidMentorUsername('has spaces')).toBe(false);
  });
- it('blocks usernames owned by another account and permits an existing owner to continue', () => {
+ it('requires unused Mentory usernames for sign-up and permits the owner to edit their profile', () => {
   expect(isMentorUsernameAvailableForUser('new-user', 'existing-user', [])).toBe(false);
   expect(isMentorUsernameAvailableForUser('new-user', null, ['existing-user'])).toBe(false);
-  expect(isMentorUsernameAvailableForUser('existing-user', 'existing-user', ['existing-user'])).toBe(true);
-  expect(isMentorUsernameAvailableForUser('existing-user', 'existing-user', ['another-user'])).toBe(false);
+  expect(isMentorUsernameAvailableForUser('existing-user', 'existing-user', ['existing-user'])).toBe(false);
+  expect(isMentorUsernameAvailableForUser('existing-user', 'existing-user', ['existing-user'], true)).toBe(true);
+  expect(isMentorUsernameAvailableForUser('existing-user', 'another-user', ['existing-user'], true)).toBe(false);
   expect(isMentorUsernameAvailableForUser('new-user', null, [])).toBe(true);
  });
  it('validates profile/request sizes', () => {

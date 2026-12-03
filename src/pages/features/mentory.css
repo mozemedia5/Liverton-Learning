@@ -50,24 +50,6 @@
     radial-gradient(ellipse at 12% 86%, rgb(88 28 135 / 14%), transparent 38%);
 }
 
-.mentor-progress-track {
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #e8ece8;
-}
-
-.dark .mentor-progress-track {
-  background: #1e293b;
-}
-
-.mentor-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: #176b4b;
-  transition: width 420ms cubic-bezier(.22, .75, .24, 1);
-}
-
 .mentor-wizard-content {
   scroll-behavior: smooth;
   scroll-padding-block: 1.5rem;
@@ -109,5 +91,4 @@
   .mentor-screen-copy,
   .mentor-prompt-card { animation: none; will-change: auto; }
   .mentor-wizard-content { scroll-behavior: auto; }
-  .mentor-progress-fill { transition: none; }
 }
