@@ -37,38 +37,38 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['icons/*.png', 'apple-touch-icon.png', 'favicon.ico'],
+      includeAssets: ['icons/*.png', 'icons/apple-touch-icon.png', 'favicon.ico'],
       manifest: {
-        name: 'Liverton Learning',
-        short_name: 'Liverton',
-        description: 'A comprehensive learning management system for students, teachers, and schools',
-        theme_color: '#145C3B',
-        background_color: '#C8EED9',
+        name: 'GoLearn',
+        short_name: 'GoLearn',
+        description: 'A unified learning platform for learners, mentors, and teams',
+        theme_color: '#FFFFFF',
+        background_color: '#FFFFFF',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any',
         scope: '/',
         start_url: '/',
         icons: [
           {
-            src: 'icons/liverton-icon-192.png',
+            src: 'icons/golearn-192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any'
           },
           {
-            src: 'icons/liverton-icon-192.png',
+            src: 'icons/golearn-192-maskable.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'maskable'
           },
           {
-            src: 'icons/liverton-icon-512.png',
+            src: 'icons/golearn-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any'
           },
           {
-            src: 'icons/liverton-icon-512.png',
+            src: 'icons/golearn-512-maskable.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable'

@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent } from '@/components/ui/card';
 import { Mail, Lock, Eye, EyeOff, X, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
@@ -90,41 +89,39 @@ export default function Login() {
 
   if (!pageReady) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-black flex items-center justify-center">
+      <div className="min-h-screen bg-white text-black flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#00A86B]"></div>
-          <p className="text-sm text-gray-600 dark:text-gray-400">Loading...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black"></div>
+          <p className="text-sm text-gray-600">Loading...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="auth-screen">
-      <Card className="auth-card relative overflow-hidden">
-        {/* Dismiss Button */}
-        <button
-          onClick={() => navigate('/')}
-          className="auth-close absolute top-6 right-6 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
-          aria-label="Close"
-        >
-          <X className="w-6 h-6" />
-        </button>
+    <main className="auth-screen auth-login">
+      {/* Dismiss Button */}
+      <button
+        onClick={() => navigate('/')}
+        className="auth-close absolute top-6 right-6 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+        aria-label="Close"
+      >
+        <X className="w-6 h-6" />
+      </button>
 
-        <CardContent className="auth-card-content flex flex-col items-center">
+      <div className="auth-login-content">
+        <div className="auth-login-inner flex flex-col items-center">
           {/* Brand Logo Container */}
-          <div className="auth-brand-mark flex items-center justify-center mb-3">
+          <div className="auth-brand-mark flex items-center justify-center">
             <img
               src="/golearn-icon.png"
-              alt="Liverton Logo"
-              className="w-full h-full object-cover"
+              alt=""
+              aria-hidden="true"
+              className="w-full h-full object-contain"
             />
           </div>
 
-          {/* App Title */}
-          <h2 className="auth-wordmark">
-            LIVERTON
-          </h2>
+          <img src="/golearn-wordmark.png" alt="GoLearn" className="auth-wordmark-image" />
 
           {/* Form Heading */}
           <h1 className="auth-heading text-3xl font-bold text-gray-900 dark:text-white mb-1">
@@ -216,7 +213,7 @@ export default function Login() {
               onClick={handleGoogleSignIn}
               className="auth-social flex items-center justify-center gap-2 py-3 px-4 border border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-900 transition-colors font-semibold text-sm bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-200"
             >
-              <svg className="w-5 h-5" viewBox="0 0 24 24">
+              <svg className="w-7 h-7" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fill="#EA4335"
                   d="M12 5.04c1.66 0 3.2.57 4.38 1.69l3.27-3.27C17.67 1.63 15.02 1 12 1 7.35 1 3.39 3.65 1.39 7.54l3.87 3C6.18 7.39 8.87 5.04 12 5.04z"
@@ -242,7 +239,7 @@ export default function Login() {
               onClick={handleAppleSignIn}
               className="auth-social flex items-center justify-center gap-2 py-3 px-4 transition-colors font-semibold text-sm bg-black dark:bg-zinc-800 hover:bg-gray-900 text-white"
             >
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-1 .04-2.21.67-2.93 1.49-.62.69-1.16 1.84-1.01 2.96 1.11.09 2.27-.56 2.95-1.39z" />
               </svg>
               Apple
@@ -261,8 +258,8 @@ export default function Login() {
               </button>
             </p>
           </div>
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </div>
+    </main>
   );
 }
