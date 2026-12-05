@@ -14,4 +14,4 @@ Playwright uses `/usr/bin/chromium` when available (override with `CHROMIUM_PATH
 pnpm exec playwright install chromium
 ```
 
-Current coverage includes blocked incomplete steps and visible validation, moving through all four pages with selections preserved when navigating backward, invalid social URL blocking, and successful profile submission after correction.
+Current coverage includes blocked incomplete steps and visible validation, moving through all four pages, restoring the saved draft and current step after a reload, retaining selections when navigating backward, invalid social URL blocking, and successful profile submission after correction.

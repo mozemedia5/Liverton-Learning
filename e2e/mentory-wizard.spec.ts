@@ -54,6 +54,19 @@ test('navigates forward and back through four pages while retaining form state',
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'Social links', exact: true })).toBeVisible();
 
+  await expect.poll(() => page.evaluate(() => {
+    const saved = localStorage.getItem('mentory-profile-draft:e2e-user');
+    if (!saved) return null;
+    const draft = JSON.parse(saved);
+    return {
+      step: draft.step,
+      displayName: draft.profile?.displayName,
+      primaryLearnerSelected: draft.profile?.targetAudience?.includes('Primary learners') ?? false,
+    };
+  })).toEqual({ step: 3, displayName: 'Taylor Mentor', primaryLearnerSelected: true });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Social links', exact: true })).toBeVisible();
+
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByRole('heading', { name: 'Learners' })).toBeVisible();
   await expect(page.getByLabel('Primary learners')).toBeChecked();
