@@ -2,7 +2,7 @@ import { addDoc, collection, doc, getDoc, getDocs, limit, query, runTransaction,
 import { auth, db } from '@/lib/firebase';
 import { getOrCreateChat } from '@/services/chatService';
 import type { MentorFollow, MentorProfile, MentorRequest, Mentorship } from '@/types/mentory';
-import { canTransitionRequest, canTransitionMentorship, isMentorUsernameAvailableForUser, isValidMentorUsername, normalizeMentorUsername, validateMentorProfile, validateRequest } from '@/lib/mentoryDomain';
+import { canTransitionRequest, canTransitionMentorship, isValidMentorUsername, normalizeMentorUsername, validateMentorProfile, validateRequest } from '@/lib/mentoryDomain';
 
 const col = (name: string) => collection(db, name);
 const toItems = <T,>(snap: { docs: Array<{ id: string; data: () => Record<string, unknown> }> }): T[] => snap.docs.map(d => ({ id: d.id, ...d.data() }) as T);
@@ -27,16 +27,6 @@ async function findPublishedMentorUsernameOwners(username: string): Promise<stri
     getDocs(query(col('mentoryProfiles'), where('username', '==', username), where('isPublished', '==', true), limit(2))),
   ]);
   return [...new Set([...byNormalizedUsername.docs, ...byLegacyUsername.docs].map(profile => profile.id))];
-}
-export async function isMentorUsernameAvailable(rawUsername: string, uid: string, allowOwnExisting = false): Promise<boolean> {
-  requireUser(uid);
-  const username = normalizeMentorUsername(rawUsername);
-  if (!isValidMentorUsername(username)) return false;
-  const claim = await getDoc(doc(db, 'mentoryUsernames', username));
-  const claimOwnerId = claim.exists() ? String(claim.data().ownerId || '') : null;
-  if (claimOwnerId !== null && (!allowOwnExisting || claimOwnerId !== uid)) return false;
-  const legacyOwners = await findPublishedMentorUsernameOwners(username);
-  return isMentorUsernameAvailableForUser(uid, claimOwnerId, legacyOwners, allowOwnExisting);
 }
 export async function saveMentorProfile(uid: string, data: MentorProfile): Promise<void> {
   requireUser(uid); const error = validateMentorProfile(data); if (error) throw new Error(error);

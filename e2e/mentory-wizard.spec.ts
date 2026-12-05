@@ -2,15 +2,21 @@ import { expect, test, type Page } from '@playwright/test';
 
 const fixtureUrl = '/e2e/mentory-wizard.html';
 
+async function expectCurrentStep(page: Page, label: string) {
+  await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-current', 'step');
+}
+
 async function openWizard(page: Page) {
   await page.goto(fixtureUrl);
-  await expect(page.getByRole('heading', { name: 'About me' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mentory Profile Set-up', exact: true })).toBeVisible();
+  await expect(page.getByText('Your progress saves automatically. Build your profile one step at a time.', { exact: true })).toHaveCSS('color', 'rgb(90, 90, 90)');
+  await expectCurrentStep(page, 'About You');
 }
 
 async function completeAboutYou(page: Page) {
   await page.getByLabel('Name shown on your profile').fill('Taylor Mentor');
   await page.getByPlaceholder('yourname').fill('mentor-e2e');
-  await expect(page.getByText('Available', { exact: true })).toBeVisible();
+  await expect(page.getByText('Checked on finish', { exact: true })).toBeVisible();
   await page.getByLabel('City, town, or location').fill('Kampala');
   await page.getByRole('textbox', { name: 'About me' }).fill('I help learners build confidence and practical skills.');
 }
@@ -22,14 +28,23 @@ async function completeMentorshipAreas(page: Page) {
   await page.getByLabel('Live video chats').check();
 }
 
+async function completeAboutAndMentorship(page: Page) {
+  await completeAboutYou(page);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await completeMentorshipAreas(page);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Primary learners').check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+}
+
 test.beforeEach(async ({ page }) => {
   await openWizard(page);
 });
 
-test('blocks invalid About me state and shows actionable validation feedback', async ({ page }) => {
+test('blocks invalid About You state and shows actionable validation feedback', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  await expect(page.getByRole('heading', { name: 'About me' })).toBeVisible();
+  await expectCurrentStep(page, 'About You');
   await expect(page.getByRole('alert').filter({ hasText: 'Required.' })).toHaveCount(2);
   await expect(page.getByText('Use 5–30 valid characters.', { exact: true })).toBeVisible();
   await expect(page.getByText('Add a short introduction.', { exact: true })).toBeVisible();
@@ -38,21 +53,22 @@ test('blocks invalid About me state and shows actionable validation feedback', a
 
   await completeAboutYou(page);
   await page.getByRole('button', { name: 'Continue' }).click();
+  await expectCurrentStep(page, 'Mentorship Areas');
   await expect(page.getByRole('heading', { name: 'Mentorship areas' })).toBeVisible();
 });
 
-test('navigates forward and back through four pages while retaining form state', async ({ page }) => {
+test('navigates through four pages and restores saved form state after a reload', async ({ page }) => {
   await completeAboutYou(page);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('heading', { name: 'Mentorship areas' })).toBeVisible();
+  await expectCurrentStep(page, 'Mentorship Areas');
 
   await completeMentorshipAreas(page);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('heading', { name: 'Learners' })).toBeVisible();
+  await expectCurrentStep(page, 'Learners');
 
   await page.getByLabel('Primary learners').check();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('heading', { name: 'Social links', exact: true })).toBeVisible();
+  await expectCurrentStep(page, 'Social Links');
 
   await expect.poll(() => page.evaluate(() => {
     const saved = localStorage.getItem('mentory-profile-draft:e2e-user');
@@ -65,36 +81,55 @@ test('navigates forward and back through four pages while retaining form state',
     };
   })).toEqual({ step: 3, displayName: 'Taylor Mentor', primaryLearnerSelected: true });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Social links', exact: true })).toBeVisible();
+  await expectCurrentStep(page, 'Social Links');
 
-  await page.getByRole('button', { name: 'Back' }).click();
-  await expect(page.getByRole('heading', { name: 'Learners' })).toBeVisible();
+  await page.getByRole('button', { name: 'Learners', exact: true }).click();
+  await expectCurrentStep(page, 'Learners');
   await expect(page.getByLabel('Primary learners')).toBeChecked();
 
-  await page.getByRole('button', { name: 'Back' }).click();
-  await expect(page.getByRole('heading', { name: 'Mentorship areas' })).toBeVisible();
+  await page.getByRole('button', { name: 'Mentorship Areas', exact: true }).click();
+  await expectCurrentStep(page, 'Mentorship Areas');
   await expect(page.getByRole('button', { name: 'Mathematics', exact: true }).last()).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('Live video chats')).toBeChecked();
 
-  await page.getByRole('button', { name: 'Back' }).click();
-  await expect(page.getByRole('heading', { name: 'About me' })).toBeVisible();
+  await page.getByRole('button', { name: 'About You', exact: true }).click();
+  await expectCurrentStep(page, 'About You');
   await expect(page.getByLabel('Name shown on your profile')).toHaveValue('Taylor Mentor');
   await expect(page.getByLabel('City, town, or location')).toHaveValue('Kampala');
 });
 
-test('validates social URL state and submits the preserved profile on completion', async ({ page }) => {
+test('defers username uniqueness checks until save and routes taken names back to About You', async ({ page }) => {
+  const firestoreRequests: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('firestore.googleapis.com')) firestoreRequests.push(request.url());
+  });
+  await page.goto(`${fixtureUrl}?taken=mentor-e2e`);
+
   await completeAboutYou(page);
+  await page.waitForTimeout(450);
+  expect(firestoreRequests).toHaveLength(0);
   await page.getByRole('button', { name: 'Continue' }).click();
   await completeMentorshipAreas(page);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Primary learners').check();
   await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Finish setup' }).click();
+
+  await expectCurrentStep(page, 'About You');
+  await expect(page.getByPlaceholder('yourname')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText('Not available', { exact: true })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Taken. Choose another.');
+  expect(firestoreRequests).toHaveLength(0);
+});
+
+test('validates social URL state and submits the preserved profile on completion', async ({ page }) => {
+  await completeAboutAndMentorship(page);
 
   await page.getByRole('checkbox', { name: 'Website' }).check();
   const websiteInput = page.getByLabel('Website link or username');
   await websiteInput.fill('http://unsafe.example');
   await page.getByRole('button', { name: 'Finish setup' }).click();
-  await expect(page.getByRole('heading', { name: 'Social links', exact: true })).toBeVisible();
+  await expectCurrentStep(page, 'Social Links');
   await expect(page.getByRole('alert')).toContainText('Use https://.');
   await expect(websiteInput).toHaveAttribute('aria-invalid', 'true');
 
