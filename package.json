@@ -16,6 +16,7 @@
     "typecheck": "tsc -b && npm run typecheck:api",
     "typecheck:api": "tsc -p tsconfig.api.json",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "lint": "eslint .",
     "preview": "vite preview",
     "backfill:user-directory": "node scripts/backfill-user-directory.mjs",
@@ -87,6 +88,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^24.10.12",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",

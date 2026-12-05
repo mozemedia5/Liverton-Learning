@@ -163,7 +163,7 @@ const EDITABLE_SOCIALS: Array<{ key: MentorySocialPlatform; label: string }> = [
 ];
 type SavedDraft = { profile: MentorProfile; step: number; version?: number };
 
-function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubmit }: { profile: MentorProfile | null; userId: string; initialView?: 'intro' | 'form'; onClose: () => void; onSubmit: (profile: MentorProfile) => Promise<void> }) {
+export function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubmit, checkUsernameAvailable }: { profile: MentorProfile | null; userId: string; initialView?: 'intro' | 'form'; onClose: () => void; onSubmit: (profile: MentorProfile) => Promise<void>; checkUsernameAvailable?: (username: string, userId: string) => Promise<boolean> }) {
   const [topicSearch, setTopicSearch] = useState('');
   const [savedDraft] = useState<SavedDraft | null>(() => { try { const stored = localStorage.getItem(`mentory-profile-draft:${userId}`); return stored ? JSON.parse(stored) as SavedDraft : null; } catch { return null; } });
   const [view, setView] = useState<'intro' | 'form' | 'congratulations' | 'overview'>(() => profile || initialView === 'form' ? 'form' : 'intro');
@@ -195,12 +195,12 @@ function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubm
     let active = true;
     setUsernameState('checking');
     const timer = window.setTimeout(() => {
-      void isMentorUsernameAvailable(username, userId, Boolean(profile))
+      void (checkUsernameAvailable ? checkUsernameAvailable(username, userId) : isMentorUsernameAvailable(username, userId, Boolean(profile)))
         .then(available => { if (active) setUsernameState(available ? 'available' : 'unavailable'); })
         .catch(() => { if (active) setUsernameState('error'); });
     }, 350);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [draft.username, userId, profile, usernameRetry]);
+  }, [draft.username, userId, profile, usernameRetry, checkUsernameAvailable]);
   useEffect(() => {
     if (view !== 'form') return;
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -347,7 +347,7 @@ function ProfileDialog({ profile, userId, initialView = 'intro', onClose, onSubm
               <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-xl font-semibold text-slate-900 dark:text-white">Focus areas</h3><p className="mt-1 text-base text-slate-600 dark:text-slate-300">Choose up to 12 topics.</p></div><span className="text-base text-slate-500">{draft.expertise.length}/12</span></div>
               <label className="mt-4 flex items-center gap-3 border-b border-slate-300 py-3 dark:border-slate-700"><Search size={20} className="text-slate-500"/><input className="w-full bg-transparent py-2 text-base outline-none dark:text-white" value={topicSearch} onChange={event => setTopicSearch(event.target.value)} placeholder="Search topics"/><span className="sr-only">Search mentoring topics</span></label>
               <div className="mt-4 flex flex-wrap gap-2">{draft.expertise.map(topic => <button key={topic} type="button" onClick={() => toggleList('expertise', topic, 12)} className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-sm font-medium text-slate-800 dark:bg-slate-800 dark:text-slate-100">{topic}<X size={15}/></button>)}</div>
-              <div className="mt-4 space-y-1">{matchingGroups.map((group, index) => <details key={group.name} open={Boolean(topicQuery) || (!topicQuery && index === 0)} className="border-b border-slate-200 py-2 dark:border-slate-800"><summary className="flex cursor-pointer list-none items-center justify-between py-3 text-base font-medium text-slate-800 dark:text-slate-100">{group.name}<ChevronDown size={18}/></summary><div className="flex flex-wrap gap-2 pb-4">{group.topics.map(topic => <button key={topic} type="button" disabled={draft.expertise.length >= 12 && !draft.expertise.includes(topic)} onClick={() => toggleList('expertise', topic, 12)} className={`rounded-full border px-3 py-2 text-sm disabled:opacity-40 ${draft.expertise.includes(topic) ? 'border-emerald-700 bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100' : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'}`}>{topic}</button>)}</div></details>)}</div>
+              <div className="mt-4 space-y-1">{matchingGroups.map((group, index) => <details key={group.name} open={Boolean(topicQuery) || (!topicQuery && index === 0)} className="border-b border-slate-200 py-2 dark:border-slate-800"><summary className="flex cursor-pointer list-none items-center justify-between py-3 text-base font-medium text-slate-800 dark:text-slate-100">{group.name}<ChevronDown size={18}/></summary><div className="flex flex-wrap gap-2 pb-4">{group.topics.map(topic => <button key={topic} type="button" aria-pressed={draft.expertise.includes(topic)} disabled={draft.expertise.length >= 12 && !draft.expertise.includes(topic)} onClick={() => toggleList('expertise', topic, 12)} className={`rounded-full border px-3 py-2 text-sm disabled:opacity-40 ${draft.expertise.includes(topic) ? 'border-emerald-700 bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100' : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'}`}>{topic}</button>)}</div></details>)}</div>
               <InlineIssue show={showStepErrors && !draft.expertise.length}>Choose a focus area.</InlineIssue>
             </section>
             <section className="space-y-8">
