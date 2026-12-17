@@ -262,3 +262,18 @@
   .mentor-prompt-card { animation: none; will-change: auto; }
   .mentor-wizard-content { scroll-behavior: auto; }
 }
+
+/* Keep mentor discovery calm and people-first: clear edges, familiar shapes, no decorative gradients. */
+.mentory-page h1 {
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+.mentory-profile-card {
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+}
+
+.mentory-profile-card:focus-within {
+  outline: 2px solid rgb(4 120 87 / 45%);
+  outline-offset: 2px;
+}
