@@ -72,6 +72,7 @@ export function ViewUserProfile({ userId, profile: initialProfile, onClose }: Vi
           const userProfile: UserProfile = {
             id: userDoc.id,
             name: userData.fullName || userData.name || 'Unknown User',
+            username: userData.username || '',
             email: userData.email || '', // Email shown conditionally
             avatar: userData.profilePicture || userData.profileImageUrl || '',
             bio: userData.bio || '',
@@ -194,7 +195,7 @@ export function ViewUserProfile({ userId, profile: initialProfile, onClose }: Vi
               <Shield className="w-4 h-4" />
               {profile.role.replace('_', ' ')}
             </p>
-            {mentorProfile?.username && <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Mentor · @{mentorProfile.username.replace(/^@/, '')}</p>}
+            {profile.username && <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">@{profile.username.replace(/^@/, '')}</p>}
             {profile.status && (
               <p className="text-sm text-gray-600 dark:text-gray-400 mt-2 italic">
                 "{profile.status}"

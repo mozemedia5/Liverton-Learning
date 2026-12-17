@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { DesktopNavbar } from '@/components/DesktopNavbar';
@@ -10,7 +10,6 @@ import { useChatMessageNotifications } from '@/hooks/useChatMessageNotifications
 export default function AuthenticatedLayout(props: { children?: React.ReactNode }) {
   const { isAuthenticated, userRole } = useAuth();
   const location = useLocation();
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   useAnnouncementListener();
   useChatMessageNotifications();
@@ -28,18 +27,18 @@ export default function AuthenticatedLayout(props: { children?: React.ReactNode 
     <div className="liv-shell liv-gemini-shell">
       {isAuthenticated && !isChatPage && (
         <>
-          <div className="hidden lg:block">
-            <DesktopNavbar userRole={userRole} isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} />
+          <div className="hidden md:block">
+            <DesktopNavbar userRole={userRole} />
           </div>
           {!isHannaAiFullScreenPage && (
-            <div className="lg:hidden">
+            <div className="md:hidden">
               <MobileBottomNav />
             </div>
           )}
         </>
       )}
 
-      <main className={`liv-main ${isSidebarCollapsed ? 'liv-main-collapsed' : ''} ${isFullScreenPage ? 'liv-main-fullscreen' : ''} ${isChatPage ? 'liv-main-chat' : ''}`}>
+      <main className={`liv-main ${isAuthenticated ? 'liv-main-collapsed' : ''} ${isFullScreenPage ? 'liv-main-fullscreen' : ''} ${isChatPage ? 'liv-main-chat' : ''}`}>
         {props.children ?? <Outlet />}
       </main>
 

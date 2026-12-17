@@ -116,6 +116,7 @@ export interface ParticipantDetail {
 export interface UserProfile {
   id: string;
   name: string;
+  username?: string;
   email?: string; // Optional - may not be shown
   avatar?: string;
   bio?: string;

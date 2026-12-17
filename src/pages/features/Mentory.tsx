@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, CircleAlert, Loader2, MessageCircle, Plus, Search, Users, X, Upload, Video } from 'lucide-react';
 import { addWorkspaceItem, changeMentorshipStatus, decideRequest, getMyMentorProfile, listMentorProfiles, listMentorships, listRequests, listWorkspaceItems, saveMentorProfile, updateWorkspaceItem, withdrawRequest } from '@/services/mentoryService';
-import { calculateGoalProgress, isValidMentorUsername, normalizeMentorUsername } from '@/lib/mentoryDomain';
+import { calculateGoalProgress } from '@/lib/mentoryDomain';
 import type { MentorProfile, MentorySocialPlatform, MentoryGoal, MentorySession, MentoryTask, MentorRequest, Mentorship } from '@/types/mentory';
 import MentoryCommunity from '@/pages/features/MentoryCommunity';
 import { addMilestone, listMilestones, setMilestoneStatus } from '@/services/mentoryExtendedService';
@@ -81,8 +81,11 @@ export default function Mentory() {
   };
 
   const createProfile = async (draft: MentorProfile) => {
+    const mentorDetails: MentorProfile = { ...draft };
+    delete mentorDetails.username;
+    delete mentorDetails.usernameLower;
     const data: MentorProfile = {
-      ...draft,
+      ...mentorDetails,
       ownerId: uid,
       role: mine?.role || userRole || 'student',
       isPublished: true,
@@ -146,7 +149,7 @@ export default function Mentory() {
     {mine && <button onClick={() => navigate(`/mentory/profile/${uid}`)} className="group flex w-full items-center gap-4 rounded-3xl border border-[#e6eee8] bg-gradient-to-r from-[#f1f6f0] via-white to-[#f6f0fb] p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-[#201a28] sm:p-5"><div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border-4 border-white bg-[#e5efe8] text-xl font-bold text-slate-700 shadow-sm dark:border-slate-800 dark:bg-slate-700 dark:text-white">{mine.profileImageUrl ? <img src={mine.profileImageUrl} alt={`${mine.displayName} profile`} className="h-full w-full object-cover"/> : mine.displayName.slice(0, 1).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="text-[10px] font-medium text-emerald-800 dark:text-emerald-300">Your mentor profile</p><h2 className="mt-1 truncate font-bold text-slate-950 dark:text-white">{mine.displayName}</h2><p className="truncate text-sm text-slate-600 dark:text-slate-300">{mine.headline}</p></div><span className="hidden rounded-full bg-white/80 px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-sm dark:bg-slate-800 dark:text-emerald-200 sm:inline-flex">View profile <ArrowRight size={14} className="ml-1"/></span></button>}
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Mentory sections">{(['discover', 'requests', 'mentorships'] as const).map(item => <button key={item} role="tab" aria-selected={tab === item} onClick={() => setTab(item)} className={`rounded-xl px-4 py-2.5 text-sm font-semibold capitalize transition ${tab === item ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'}`}>{item}{item === 'requests' && pendingRequests > 0 ? ` (${pendingRequests})` : ''}</button>)}</div>
     {tab === 'discover' ? <><div className={`${panel} !p-0`}><label className="flex items-center gap-3 px-4"><Search size={19} className="shrink-0 text-slate-500"/><input className="w-full bg-transparent py-4 text-sm text-slate-900 outline-none placeholder:text-slate-500 dark:text-white" placeholder="Search people, subjects, skills, or audience" value={queryText} onChange={event => setQueryText(event.target.value)}/><span className="sr-only">Search mentor profiles</span></label></div>
-      {filteredProfiles.length ? <div className="grid gap-5 md:grid-cols-2">{filteredProfiles.map((profile, index) => <article key={profile.ownerId} className="group overflow-hidden rounded-[1.7rem] border border-white bg-white shadow-[0_12px_36px_rgba(58,74,91,.09)] transition hover:-translate-y-1 hover:shadow-[0_20px_48px_rgba(58,74,91,.15)] dark:border-slate-800 dark:bg-slate-900"><div className={`h-3 ${['bg-[#d7e8dc]','bg-[#e4dcf4]','bg-[#f4e0d1]','bg-[#dbe8f4]'][index % 4]}`}/><div className="p-5 sm:p-6"><button onClick={() => navigate(`/mentory/profile/${profile.ownerId}`)} className="flex w-full items-center gap-4 text-left"><div className="grid h-[72px] w-[72px] shrink-0 place-items-center overflow-hidden rounded-[1.35rem] border-4 border-[#f2f6f1] bg-[#e5efe8] text-xl font-extrabold text-slate-700 dark:border-slate-800 dark:bg-slate-700 dark:text-white">{profile.profileImageUrl ? <img src={profile.profileImageUrl} alt={`${profile.displayName} portrait`} className="h-full w-full object-cover"/> : profile.displayName.slice(0, 1).toUpperCase()}</div><span className="min-w-0 flex-1"><strong className="block truncate text-lg font-extrabold text-slate-950 dark:text-white">{profile.displayName}</strong><span className="mt-1 line-clamp-2 block text-sm leading-5 text-slate-600 dark:text-slate-300">{profile.headline}</span><span className="mt-1 block truncate text-xs text-slate-500">{profile.username ? `@${profile.username.replace(/^@/, '')}` : profile.location || ''}</span></span><ArrowRight className="shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-[#7057c8]" size={18}/></button><div className="mt-5 flex flex-wrap gap-2">{profile.expertise.slice(0, 3).map(topic => <span key={topic} className="rounded-full bg-[#f4f6f2] px-3 py-1.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{topic}</span>)}{profile.expertise.length > 3 && <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800">+{profile.expertise.length - 3}</span>}</div><div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800"><div className="flex items-center gap-3 text-xs text-slate-500"><span className="inline-flex items-center gap-1"><Users size={14}/>{Number(profile.followerCount || 0)}</span><span className="inline-flex items-center gap-1"><Video size={14}/>{Number(profile.videosPosted || 0)}</span><span>{profile.experienceYears} yrs</span></div><button className="rounded-xl bg-[#7057c8] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#5e46b4]" onClick={() => navigate(`/mentory/profile/${profile.ownerId}`)}>View profile</button></div></div></article>)}</div> : <Empty title="No mentors found" message="Try another subject or skill. Mentor listings appear here when people publish their profiles."/>}</>
+      {filteredProfiles.length ? <div className="grid gap-5 md:grid-cols-2">{filteredProfiles.map((profile, index) => <article key={profile.ownerId} className="group overflow-hidden rounded-[1.7rem] border border-white bg-white shadow-[0_12px_36px_rgba(58,74,91,.09)] transition hover:-translate-y-1 hover:shadow-[0_20px_48px_rgba(58,74,91,.15)] dark:border-slate-800 dark:bg-slate-900"><div className={`h-3 ${['bg-[#d7e8dc]','bg-[#e4dcf4]','bg-[#f4e0d1]','bg-[#dbe8f4]'][index % 4]}`}/><div className="p-5 sm:p-6"><button onClick={() => navigate(`/mentory/profile/${profile.ownerId}`)} className="flex w-full items-center gap-4 text-left"><div className="grid h-[72px] w-[72px] shrink-0 place-items-center overflow-hidden rounded-[1.35rem] border-4 border-[#f2f6f1] bg-[#e5efe8] text-xl font-extrabold text-slate-700 dark:border-slate-800 dark:bg-slate-700 dark:text-white">{profile.profileImageUrl ? <img src={profile.profileImageUrl} alt={`${profile.displayName} portrait`} className="h-full w-full object-cover"/> : profile.displayName.slice(0, 1).toUpperCase()}</div><span className="min-w-0 flex-1"><strong className="block truncate text-lg font-extrabold text-slate-950 dark:text-white">{profile.displayName}</strong><span className="mt-1 line-clamp-2 block text-sm leading-5 text-slate-600 dark:text-slate-300">{profile.headline}</span><span className="mt-1 block truncate text-xs text-slate-500">{profile.location || ''}</span></span><ArrowRight className="shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-[#7057c8]" size={18}/></button><div className="mt-5 flex flex-wrap gap-2">{profile.expertise.slice(0, 3).map(topic => <span key={topic} className="rounded-full bg-[#f4f6f2] px-3 py-1.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{topic}</span>)}{profile.expertise.length > 3 && <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800">+{profile.expertise.length - 3}</span>}</div><div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800"><div className="flex items-center gap-3 text-xs text-slate-500"><span className="inline-flex items-center gap-1"><Users size={14}/>{Number(profile.followerCount || 0)}</span><span className="inline-flex items-center gap-1"><Video size={14}/>{Number(profile.videosPosted || 0)}</span><span>{profile.experienceYears} yrs</span></div><button className="rounded-xl bg-[#7057c8] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#5e46b4]" onClick={() => navigate(`/mentory/profile/${profile.ownerId}`)}>View profile</button></div></div></article>)}</div> : <Empty title="No mentors found" message="Try another subject or skill. Mentor listings appear here when people publish their profiles."/>}</>
       : tab === 'requests' ? <div className="space-y-3">{requests.length ? requests.map(request => <article key={request.id} className={`${panel} flex flex-wrap items-center justify-between gap-4`}><div><strong>{request.mentorId === uid ? `Request from ${request.menteeName}` : `Request to ${request.mentorName}`}</strong><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{request.objectives}</p><span className="text-xs font-semibold capitalize text-emerald-800 dark:text-emerald-400">{request.status}</span></div><div className="flex gap-2">{request.status === 'pending' && request.mentorId === uid && <><button className={button} onClick={() => void act(() => decideRequest(uid, request, 'accepted'), 'Request accepted')}>Accept</button><button className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700" onClick={() => void act(() => decideRequest(uid, request, 'declined'), 'Request declined')}>Decline</button></>}{request.status === 'pending' && request.menteeId === uid && <button className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700" onClick={() => void act(() => withdrawRequest(uid, request), 'Request withdrawn')}>Withdraw</button>}</div></article>) : <Empty title="No requests yet" message="Mentorship requests and their status will appear here."/>}</div>
       : <div className="grid gap-4 md:grid-cols-2">{relationships.length ? relationships.map(relationship => <article key={relationship.id} className={panel}><p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">{relationship.status.replace(/^./, letter => letter.toUpperCase())}</p><h2 className="mt-1 font-semibold">{relationship.mentorId === uid ? relationship.menteeName : relationship.mentorName}</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{relationship.objectives}</p><button className={`${button} mt-4`} onClick={() => navigate(`/mentory/${relationship.id}`)}>Open workspace</button></article>) : <Empty title="No mentorships yet" message="Accepted requests become private, persistent workspaces."/>}</div>}
     {showForm && <ProfileDialog profile={mine} userId={uid} initialView="form" onClose={() => { setShowForm(false); navigate('/mentory'); }} onSubmit={createProfile}/>}
@@ -180,12 +183,17 @@ export function ProfileDialog({ profile, userId, initialView = 'form', onClose, 
   const pageTitleRef = useRef<HTMLButtonElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [usernameState, setUsernameState] = useState<'idle' | 'unavailable'>('idle');
   const [additionalLabel, setAdditionalLabel] = useState('');
   const [additionalUrl, setAdditionalUrl] = useState('');
   const [draft, setDraft] = useState<MentorProfile>(() => {
-    const base: MentorProfile = { ownerId: userId, displayName: '', username: '', role: profile?.role || 'student', headline: '', biography: '', expertise: [], industries: [], languages: [], experienceYears: 0, formats: ['online'], mentoringMethods: [], lessonsMade: profile?.lessonsMade || 0, videosPosted: profile?.videosPosted || 0, followerCount: profile?.followerCount || 0, location: '', profileImageUrl: '', phoneNumber: '', whatsappUsername: '', socialLinks: {}, additionalLinks: [], targetAudience: [], isPublished: false, ...profile };
-    return savedDraft?.profile ? { ...base, ...savedDraft.profile } : base;
+    const base: MentorProfile = { ownerId: userId, displayName: '', role: profile?.role || 'student', headline: '', biography: '', expertise: [], industries: [], languages: [], experienceYears: 0, formats: ['online'], mentoringMethods: [], lessonsMade: profile?.lessonsMade || 0, videosPosted: profile?.videosPosted || 0, followerCount: profile?.followerCount || 0, location: '', profileImageUrl: '', phoneNumber: '', whatsappUsername: '', socialLinks: {}, additionalLinks: [], targetAudience: [], isPublished: false };
+    const existingProfile: Partial<MentorProfile> = profile ? { ...profile } : {};
+    delete existingProfile.username;
+    delete existingProfile.usernameLower;
+    const savedProfile: Partial<MentorProfile> = savedDraft?.profile ? { ...savedDraft.profile } : {};
+    delete savedProfile.username;
+    delete savedProfile.usernameLower;
+    return { ...base, ...existingProfile, ...savedProfile };
   });
 
   useEffect(() => { try { localStorage.setItem(`mentory-profile-draft:${userId}`, JSON.stringify({ profile: draft, step, version: 2 } satisfies SavedDraft)); } catch { /* storage may be unavailable */ } }, [draft, step, userId]);
@@ -214,8 +222,6 @@ export function ProfileDialog({ profile, userId, initialView = 'form', onClose, 
     const errors: string[] = [];
     if (page === 0) {
       if (!draft.displayName.trim()) errors.push('Add your name.');
-      if (!isValidMentorUsername(draft.username || '')) errors.push('Use a valid username.');
-      else if (usernameState === 'unavailable') errors.push('Username taken. Choose another.');
       if (!draft.location?.trim()) errors.push('Add your location.');
       if (!draft.biography.trim()) errors.push('Add a short introduction.');
     }
@@ -266,22 +272,15 @@ export function ProfileDialog({ profile, userId, initialView = 'form', onClose, 
     if (saving) return;
     setSaving(true);
     try {
-      await onSubmit({ ...draft, username: normalizeMentorUsername(draft.username || ''), whatsappUsername: draft.socialLinks?.whatsapp || '', wallpaperUrl: '', isPublished: true });
+      const mentorProfile: MentorProfile = { ...draft, whatsappUsername: draft.socialLinks?.whatsapp || '', wallpaperUrl: '', isPublished: true };
+      delete mentorProfile.username;
+      delete mentorProfile.usernameLower;
+      await onSubmit(mentorProfile);
       try { localStorage.removeItem(`mentory-profile-draft:${userId}`); } catch { /* local storage may be unavailable */ }
       toast.success(profile ? 'Mentor profile updated' : 'Mentor profile published');
       setView('congratulations');
     } catch (submitError) {
-      const message = submitError instanceof Error ? submitError.message : '';
-      if (message.toLowerCase().includes('username is not available')) {
-        setUsernameState('unavailable');
-        setTransitionDirection('back');
-        setStep(0);
-        setAttemptedStep(0);
-        focusFirstInvalidField();
-        toast.error('That username is already taken. Choose another one.');
-      } else {
-        toast.error('Could not save profile. Try again.');
-      }
+      toast.error(submitError instanceof Error ? submitError.message : 'Could not save profile. Try again.');
     } finally {
       setSaving(false);
     }
@@ -295,16 +294,22 @@ export function ProfileDialog({ profile, userId, initialView = 'form', onClose, 
   };
 
   const pageDescriptions = ['Tell us about you, your experience and how you can help learners.', 'Choose the topics and ways you can guide learners.', 'Choose the learners you can support.', 'Add the links learners can use to reach you.'];
-  const usernameMessage = usernameState === 'unavailable' ? 'Not available' : isValidMentorUsername(draft.username || '') ? 'Checked on finish' : '5–30 characters';
-
   return <div className="fixed inset-0 z-[70] bg-white dark:bg-slate-950">
     <section className="mentor-onboarding-dialog flex h-full w-full flex-col overflow-hidden bg-white dark:bg-slate-950" role="dialog" aria-modal="true" aria-labelledby="mentor-wizard-title">
       {view === 'intro' && <main className="mentor-intro-screen grid min-h-0 flex-1 place-items-center overflow-y-auto px-6 py-10 sm:px-10">
-        <div className="mentor-screen-copy w-full max-w-2xl">
-          <p className="text-sm font-medium tracking-wide text-emerald-800 dark:text-emerald-300">Mentory</p>
-          <h1 id="mentor-wizard-title" className="mt-4 text-4xl font-normal tracking-tight text-slate-950 dark:text-white sm:text-6xl">Mentory profile setup</h1>
-          <p className="mt-5 max-w-xl text-lg leading-8 text-slate-600 dark:text-slate-300">Your progress saves automatically. Build your profile one step at a time.</p>
-          <button type="button" onClick={() => setView('form')} className={`${wizardButton} mt-9`}>Proceed</button>
+        <div className="mentor-intro-layout mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-[.9fr_1.1fr] lg:gap-14">
+          <div className="mentor-screen-copy w-full max-w-2xl">
+            <p className="text-sm font-bold tracking-wide text-emerald-800 dark:text-emerald-300">Mentory</p>
+            <h1 id="mentor-wizard-title" className="mt-4 text-4xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-6xl">Set up your Mentory profile</h1>
+            <p className="mt-5 max-w-xl text-lg leading-8 text-slate-600 dark:text-slate-300">Share what you know and who you can help. Your answers save as you go.</p>
+            <button type="button" onClick={() => setView('form')} className={`${wizardButton} mt-9`}>Get started</button>
+          </div>
+          <figure className="mentor-hero-visual">
+            <img src="/images/golearn-mentory.webp" alt="A diverse group of learners sharing ideas around a laptop" />
+            <figcaption className="mentor-hero-caption"><span className="mentor-hero-caption-icon"><Users size={18} strokeWidth={2.5}/></span><span><strong>Knowledge grows when it’s shared</strong><small>Make space for real conversations and progress.</small></span></figcaption>
+            <span className="mentor-hero-spark mentor-hero-spark-one" aria-hidden="true" />
+            <span className="mentor-hero-spark mentor-hero-spark-two" aria-hidden="true" />
+          </figure>
         </div>
       </main>}
 
@@ -312,13 +317,14 @@ export function ProfileDialog({ profile, userId, initialView = 'form', onClose, 
       <header className="shrink-0 border-b border-slate-200 px-6 pb-7 pt-10 dark:border-slate-800 sm:px-10 sm:pb-9 sm:pt-12 lg:px-16 lg:pb-10 lg:pt-14">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <h1 id="mentor-wizard-title" className="text-4xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-5xl lg:text-6xl">Mentory Profile Set-up</h1>
-            <p className="mt-5 max-w-4xl text-base leading-7 text-[#5a5a5a] dark:text-[#5a5a5a] sm:mt-7 sm:text-xl sm:leading-8">Your progress saves automatically. Build your profile one step at a time.</p>
+            <h1 id="mentor-wizard-title" className="text-4xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-5xl lg:text-6xl">Set up your Mentory profile</h1>
+            <p className="mt-5 max-w-4xl text-base leading-7 text-slate-600 dark:text-slate-300 sm:mt-7 sm:text-xl sm:leading-8">Your answers save as you go. You can come back to them later.</p>
           </div>
+          <figure className="mentor-header-visual hidden xl:block"><img src="/images/golearn-mentory.webp" alt="" aria-hidden="true"/><figcaption>Built around people</figcaption></figure>
           <button type="button" onClick={onClose} aria-label="Close setup" className="-mr-2 -mt-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"><X size={21}/></button>
         </div>
         <nav aria-label="Mentor profile setup steps" className="mt-7 grid grid-cols-4 gap-x-2 sm:mt-9 sm:gap-x-6">
-          {PROFILE_SETUP_STEPS.map((label, index) => <button key={label} ref={index === step ? pageTitleRef : undefined} type="button" aria-label={label} aria-current={index === step ? 'step' : undefined} disabled={index > step} onClick={() => { if (index < step) { setAttemptedStep(null); setTransitionDirection('back'); setStep(index); } }} className={`min-w-0 border-b-[3px] px-0.5 py-3 text-center text-[11px] font-medium leading-4 transition-colors sm:text-base sm:leading-6 ${index === step ? 'border-slate-950 font-bold text-slate-950 dark:border-white dark:text-white' : index < step ? 'border-slate-500 text-slate-700 dark:border-slate-400 dark:text-slate-200' : 'border-slate-300 text-slate-500 dark:border-slate-700 dark:text-slate-500'}`}>{label}</button>)}
+          {PROFILE_SETUP_STEPS.map((label, index) => <button key={label} ref={index === step ? pageTitleRef : undefined} type="button" aria-label={label} aria-current={index === step ? 'step' : undefined} disabled={index > step} onClick={() => { if (index < step) { setAttemptedStep(null); setTransitionDirection('back'); setStep(index); } }} className={`min-w-0 border-b-[3px] px-0.5 py-3 text-center text-[11px] font-bold leading-4 transition-colors sm:text-base sm:leading-6 ${index === step ? 'border-emerald-700 text-emerald-800 dark:border-emerald-300 dark:text-emerald-200' : index < step ? 'border-rose-300 text-slate-700 dark:border-rose-800 dark:text-slate-200' : 'border-slate-300 text-slate-500 dark:border-slate-700 dark:text-slate-500'}`}>{label}</button>)}
         </nav>
       </header>
 
@@ -327,12 +333,6 @@ export function ProfileDialog({ profile, userId, initialView = 'form', onClose, 
           <section className="flex items-center gap-5"><ProfilePhotoUpload value={draft.profileImageUrl || ''} uploading={uploading} onUploading={setUploading} onChange={value => update('profileImageUrl', value)}/><div><h3 className="text-lg font-semibold text-slate-900 dark:text-white">Profile photo</h3><p className="mt-1 text-base text-slate-600 dark:text-slate-300">A clear portrait helps learners recognize you.</p></div></section>
           <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
             <Field label="Name shown on your profile"><input className={wizardInput} aria-invalid={showStepErrors && !draft.displayName.trim()} required maxLength={100} value={draft.displayName} onChange={event => update('displayName', event.target.value)} placeholder="Your name"/><InlineIssue show={showStepErrors && !draft.displayName.trim()}>Required.</InlineIssue></Field>
-            <div className="space-y-1.5 text-base font-medium text-slate-800 dark:text-slate-200">
-              <label className="block" htmlFor="mentor-username">Mentor username</label>
-              <span className="relative block"><span className="absolute left-4 top-1/2 -translate-y-1/2 text-base text-slate-400">@</span><input id="mentor-username" aria-describedby="mentor-username-status" className={`${wizardInput} pl-10 pr-36`} aria-invalid={showStepErrors && (!isValidMentorUsername(draft.username || '') || usernameState === 'unavailable')} required minLength={5} maxLength={30} value={draft.username || ''} onChange={event => { setUsernameState('idle'); update('username', event.target.value.replace(/^@+/, '').toLowerCase()); }} placeholder="yourname"/><span id="mentor-username-status" aria-live="polite" className={`absolute right-3 top-1/2 -translate-y-1/2 text-sm font-medium ${usernameState === 'unavailable' ? 'text-rose-600' : 'text-slate-500'}`}>{usernameMessage}</span></span>
-              <InlineIssue show={showStepErrors && !isValidMentorUsername(draft.username || '')}>Use 5–30 valid characters.</InlineIssue>
-              <InlineIssue show={showStepErrors && isValidMentorUsername(draft.username || '') && usernameState === 'unavailable'}>Taken. Choose another.</InlineIssue>
-            </div>
             <Field label="City, town, or location"><input className={wizardInput} aria-invalid={showStepErrors && !draft.location?.trim()} required maxLength={120} value={draft.location || ''} onChange={event => update('location', event.target.value)} placeholder="e.g. Kampala"/><InlineIssue show={showStepErrors && !draft.location?.trim()}>Required.</InlineIssue></Field>
             <Field label="Country or region"><input className={wizardInput} maxLength={100} value={draft.region || ''} onChange={event => update('region', event.target.value)} placeholder="e.g. Uganda"/></Field>
             <Field label="Years of experience"><input className={wizardInput} required type="number" min="0" max="60" value={draft.experienceYears} onChange={event => update('experienceYears', Number(event.target.value))}/></Field>
@@ -341,14 +341,14 @@ export function ProfileDialog({ profile, userId, initialView = 'form', onClose, 
         </section>}
 
         {step === 1 && <section key={step} data-direction={transitionDirection} className="mentor-step-page mx-auto w-full max-w-5xl space-y-8">
-          <header><h2 className="text-3xl font-normal tracking-tight text-slate-950 dark:text-white sm:text-4xl">Mentorship areas</h2><p className="mt-2 text-base text-slate-600 dark:text-slate-300 sm:text-lg">{pageDescriptions[1]}</p></header>
+          <header><h2 className="text-3xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-4xl">Mentorship areas</h2><p className="mt-2 text-base text-slate-600 dark:text-slate-300 sm:text-lg">{pageDescriptions[1]}</p></header>
           <Field label="Main mentoring focus"><input className={wizardInput} aria-invalid={showStepErrors && !draft.headline.trim()} required maxLength={140} value={draft.headline} onChange={event => update('headline', event.target.value)} placeholder="e.g. Chemistry, software, career growth"/><InlineIssue show={showStepErrors && !draft.headline.trim()}>Add your focus.</InlineIssue></Field>
           <div className="grid gap-10 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,.8fr)]">
             <section>
               <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-xl font-semibold text-slate-900 dark:text-white">Focus areas</h3><p className="mt-1 text-base text-slate-600 dark:text-slate-300">Choose up to 12 topics.</p></div><span className="text-base text-slate-500">{draft.expertise.length}/12</span></div>
               <label className="mt-4 flex items-center gap-3 border-b border-slate-300 py-3 dark:border-slate-700"><Search size={20} className="text-slate-500"/><input className="w-full bg-transparent py-2 text-base outline-none dark:text-white" value={topicSearch} onChange={event => setTopicSearch(event.target.value)} placeholder="Search topics"/><span className="sr-only">Search mentoring topics</span></label>
               <div className="mt-4 flex flex-wrap gap-2">{draft.expertise.map(topic => <button key={topic} type="button" onClick={() => toggleList('expertise', topic, 12)} className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-sm font-medium text-slate-800 dark:bg-slate-800 dark:text-slate-100">{topic}<X size={15}/></button>)}</div>
-              <div className="mt-4 space-y-1">{matchingGroups.map((group, index) => <details key={group.name} open={Boolean(topicQuery) || (!topicQuery && index === 0)} className="border-b border-slate-200 py-2 dark:border-slate-800"><summary className="flex cursor-pointer list-none items-center justify-between py-3 text-base font-medium text-slate-800 dark:text-slate-100">{group.name}<ChevronDown size={18}/></summary><div className="flex flex-wrap gap-2 pb-4">{group.topics.map(topic => <button key={topic} type="button" aria-pressed={draft.expertise.includes(topic)} disabled={draft.expertise.length >= 12 && !draft.expertise.includes(topic)} onClick={() => toggleList('expertise', topic, 12)} className={`rounded-full border px-3 py-2 text-sm disabled:opacity-40 ${draft.expertise.includes(topic) ? 'border-emerald-700 bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100' : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'}`}>{topic}</button>)}</div></details>)}</div>
+              <div className="mt-4 space-y-1">{matchingGroups.map((group, index) => <details key={group.name} open={Boolean(topicQuery) || (!topicQuery && index === 0)} className="border-b border-slate-200 py-2 dark:border-slate-800"><summary className="flex cursor-pointer list-none items-center justify-between py-3 text-base font-bold text-slate-800 dark:text-slate-100">{group.name}<ChevronDown size={18}/></summary><div className="flex flex-wrap gap-2 pb-4">{group.topics.map(topic => <button key={topic} type="button" aria-pressed={draft.expertise.includes(topic)} disabled={draft.expertise.length >= 12 && !draft.expertise.includes(topic)} onClick={() => toggleList('expertise', topic, 12)} className={`rounded-full border px-3 py-2 text-sm disabled:opacity-40 ${draft.expertise.includes(topic) ? 'border-emerald-700 bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100' : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'}`}>{topic}</button>)}</div></details>)}</div>
               <InlineIssue show={showStepErrors && !draft.expertise.length}>Choose a focus area.</InlineIssue>
             </section>
             <section className="space-y-8">
@@ -359,12 +359,12 @@ export function ProfileDialog({ profile, userId, initialView = 'form', onClose, 
         </section>}
 
         {step === 2 && <section key={step} data-direction={transitionDirection} className="mentor-step-page mx-auto w-full max-w-5xl space-y-8">
-          <header><h2 className="text-3xl font-normal tracking-tight text-slate-950 dark:text-white sm:text-4xl">Learners</h2><p className="mt-2 text-base text-slate-600 dark:text-slate-300 sm:text-lg">{pageDescriptions[2]}</p></header>
+          <header><h2 className="text-3xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-4xl">Learners</h2><p className="mt-2 text-base text-slate-600 dark:text-slate-300 sm:text-lg">{pageDescriptions[2]}</p></header>
           <div className="grid gap-x-10 md:grid-cols-2 xl:grid-cols-3">{MENTORY_AUDIENCES.map(audience => <label key={audience} className={`flex cursor-pointer items-center gap-4 border-b border-slate-200 py-5 text-base transition dark:border-slate-800 sm:text-lg ${draft.targetAudience?.includes(audience) ? 'font-semibold text-slate-950 dark:text-white' : 'text-slate-700 dark:text-slate-300'}`}><input type="checkbox" checked={draft.targetAudience?.includes(audience)} aria-invalid={showStepErrors && !draft.targetAudience?.length} onChange={() => toggleList('targetAudience', audience, 12)} className="h-5 w-5 accent-slate-900"/>{audience}</label>)}<InlineIssue className="col-span-full" show={showStepErrors && !draft.targetAudience?.length}>Choose a learner group.</InlineIssue></div>
         </section>}
 
         {step === 3 && <section key={step} data-direction={transitionDirection} className="mentor-step-page mx-auto w-full max-w-4xl space-y-8">
-          <header><h2 className="text-3xl font-normal tracking-tight text-slate-950 dark:text-white sm:text-4xl">Social links</h2><p className="mt-2 text-base text-slate-600 dark:text-slate-300 sm:text-lg">{pageDescriptions[3]}</p></header>
+          <header><h2 className="text-3xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-4xl">Social links</h2><p className="mt-2 text-base text-slate-600 dark:text-slate-300 sm:text-lg">{pageDescriptions[3]}</p></header>
           <Field label="Phone number for calls (optional)"><input className={wizardInput} type="tel" autoComplete="tel" maxLength={40} value={draft.phoneNumber || ''} onChange={event => update('phoneNumber', event.target.value)} placeholder="Include country code, e.g. +256"/></Field>
           <section>
             <h3 className="text-xl font-semibold text-slate-900 dark:text-white">Choose social links</h3>
@@ -421,7 +421,7 @@ export function ProfileDialog({ profile, userId, initialView = 'form', onClose, 
             <section className="mentor-overview-card mt-7 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
               <div className="flex items-center gap-4">
                 <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-50 text-xl font-medium text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">{draft.profileImageUrl ? <img src={draft.profileImageUrl} alt={`${draft.displayName} profile`} className="h-full w-full object-cover"/> : draft.displayName.trim().slice(0, 1).toUpperCase()}</div>
-                <div className="min-w-0"><h2 className="truncate text-xl font-medium text-slate-950 dark:text-white">{draft.displayName}</h2><p className="mt-1 text-sm text-slate-500">@{normalizeMentorUsername(draft.username || '')}</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{draft.headline}</p></div>
+                <div className="min-w-0"><h2 className="truncate text-xl font-bold text-slate-950 dark:text-white">{draft.displayName}</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{draft.headline}</p></div>
               </div>
               <p className="mt-6 whitespace-pre-wrap text-base leading-7 text-slate-700 dark:text-slate-200">{draft.biography}</p>
               <div className="mt-6 grid gap-6 border-t border-slate-200 pt-6 dark:border-slate-800 sm:grid-cols-2">
@@ -473,6 +473,6 @@ function ProfilePhotoUpload({ value, uploading, onUploading, onChange }: { value
   };
   return <div className="relative flex w-[92px] shrink-0 flex-col items-start gap-1"><button type="button" disabled={uploading} onClick={() => inputRef.current?.click()} aria-label={value ? 'Change profile picture' : 'Upload profile picture'} className="group relative grid h-[76px] w-[76px] place-items-center overflow-hidden rounded-[1.2rem] bg-slate-100 text-slate-500 transition hover:ring-2 hover:ring-slate-300 dark:bg-slate-900 dark:hover:ring-slate-600">{value ? <img src={value} alt="Profile picture preview" className="h-full w-full object-cover"/> : <Users size={27} />}{uploading && <span className="absolute inset-0 grid place-items-center bg-black/45"><Loader2 size={20} className="animate-spin text-white"/></span>}</button><button type="button" disabled={uploading} onClick={() => inputRef.current?.click()} className="inline-flex items-center gap-1 text-sm font-medium text-slate-700 hover:text-slate-950 disabled:opacity-50 dark:text-slate-300 dark:hover:text-white"><Upload size={15}/> {value ? 'Change photo' : 'Upload photo'}</button><input ref={inputRef} type="file" accept="image/*" className="sr-only" aria-label="Choose a profile picture" onChange={event => { void handleFile(event.target.files?.[0]); event.target.value = ''; }}/>{error && <span className="absolute left-0 top-full mt-1 w-40 text-sm font-medium text-rose-600">{error}</span>}</div>;
 }
-function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-1.5 text-base font-medium text-slate-800 dark:text-slate-200">{label}{children}</label>; }
+function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="mentor-field-label block space-y-1.5 text-base font-semibold text-slate-800 dark:text-slate-200">{label}{children}</label>; }
 function Workspace({ title, icon, children, onAdd }: { title: string; icon: React.ReactNode; children: React.ReactNode; onAdd: () => void }) { return <section className={panel}><header className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold">{icon}{title}</h2><button aria-label={`Add ${title}`} onClick={onAdd} className="rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800"><Plus size={16}/></button></header>{children || <p className="text-sm text-slate-600 dark:text-slate-300">Nothing here yet.</p>}</section>; }
 function Empty({ title, message }: { title: string; message: string }) { return <div className={`${panel} text-center`}><Users className="mx-auto mb-2 text-slate-500"/><h2 className="font-semibold">{title}</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{message}</p></div>; }

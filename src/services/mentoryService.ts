@@ -2,7 +2,7 @@ import { addDoc, collection, doc, getDoc, getDocs, limit, query, runTransaction,
 import { auth, db } from '@/lib/firebase';
 import { getOrCreateChat } from '@/services/chatService';
 import type { MentorFollow, MentorProfile, MentorRequest, Mentorship } from '@/types/mentory';
-import { canTransitionRequest, canTransitionMentorship, isValidMentorUsername, normalizeMentorUsername, validateMentorProfile, validateRequest } from '@/lib/mentoryDomain';
+import { canTransitionRequest, canTransitionMentorship, validateMentorProfile, validateRequest } from '@/lib/mentoryDomain';
 
 const col = (name: string) => collection(db, name);
 const toItems = <T,>(snap: { docs: Array<{ id: string; data: () => Record<string, unknown> }> }): T[] => snap.docs.map(d => ({ id: d.id, ...d.data() }) as T);
@@ -21,31 +21,22 @@ export async function getMentorProfile(ownerId: string): Promise<MentorProfile |
   const profile = { ...snap.data(), ownerId: snap.id } as MentorProfile;
   return profile.isPublished || auth.currentUser?.uid === ownerId ? profile : null;
 }
-async function findPublishedMentorUsernameOwners(username: string): Promise<string[]> {
-  const [byNormalizedUsername, byLegacyUsername] = await Promise.all([
-    getDocs(query(col('mentoryProfiles'), where('usernameLower', '==', username), where('isPublished', '==', true), limit(2))),
-    getDocs(query(col('mentoryProfiles'), where('username', '==', username), where('isPublished', '==', true), limit(2))),
-  ]);
-  return [...new Set([...byNormalizedUsername.docs, ...byLegacyUsername.docs].map(profile => profile.id))];
-}
 export async function saveMentorProfile(uid: string, data: MentorProfile): Promise<void> {
   requireUser(uid); const error = validateMentorProfile(data); if (error) throw new Error(error);
-  const username = normalizeMentorUsername(data.username || '');
-  if (!isValidMentorUsername(username)) throw new Error('Mentor usernames must be 5–30 characters and use letters, numbers, dots, underscores, or hyphens.');
-  const legacyOwners = await findPublishedMentorUsernameOwners(username);
-  if (legacyOwners.some(ownerId => ownerId !== uid)) throw new Error('That mentor username is not available. Please choose another one.');
   const profileRef = doc(db, 'mentoryProfiles', uid);
-  const claimRef = doc(db, 'mentoryUsernames', username);
   await runTransaction(db, async transaction => {
-    const [existingProfile, newClaim] = await Promise.all([transaction.get(profileRef), transaction.get(claimRef)]);
-    const previousUsername = normalizeMentorUsername(String(existingProfile.data()?.usernameLower || existingProfile.data()?.username || ''));
-    const previousClaimRef = previousUsername && previousUsername !== username ? doc(db, 'mentoryUsernames', previousUsername) : null;
-    const previousClaim = previousClaimRef ? await transaction.get(previousClaimRef) : null;
-    if (newClaim.exists() && (newClaim.data().ownerId !== uid || !existingProfile.exists())) throw new Error('That mentor username is not available. Please choose another one.');
-    if (previousClaimRef && previousClaim?.exists() && previousClaim.data()?.ownerId === uid) transaction.delete(previousClaimRef);
-    transaction.set(claimRef, { ownerId: uid, username, updatedAt: serverTimestamp() });
+    const existingProfile = await transaction.get(profileRef);
+    const previousUsername = String(existingProfile.data()?.usernameLower || existingProfile.data()?.username || '').trim().replace(/^@+/, '').toLowerCase();
+    if (previousUsername) {
+      const previousClaimRef = doc(db, 'mentoryUsernames', previousUsername);
+      const previousClaim = await transaction.get(previousClaimRef);
+      if (previousClaim.exists() && previousClaim.data()?.ownerId === uid) transaction.delete(previousClaimRef);
+    }
+    const profileData: MentorProfile = { ...data };
+    delete profileData.username;
+    delete profileData.usernameLower;
     transaction.set(profileRef, {
-      ...data, ownerId: uid, username, usernameLower: username,
+      ...profileData, ownerId: uid,
       followerCount: Number(existingProfile.data()?.followerCount ?? data.followerCount ?? 0),
       updatedAt: serverTimestamp(),
       ...(existingProfile.exists() ? {} : { createdAt: serverTimestamp() }),

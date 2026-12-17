@@ -8,15 +8,13 @@ async function expectCurrentStep(page: Page, label: string) {
 
 async function openWizard(page: Page) {
   await page.goto(fixtureUrl);
-  await expect(page.getByRole('heading', { name: 'Mentory Profile Set-up', exact: true })).toBeVisible();
-  await expect(page.getByText('Your progress saves automatically. Build your profile one step at a time.', { exact: true })).toHaveCSS('color', 'rgb(90, 90, 90)');
+  await expect(page.getByRole('heading', { name: 'Set up your Mentory profile', exact: true })).toBeVisible();
+  await expect(page.getByText('Your answers save as you go. You can come back to them later.', { exact: true })).toBeVisible();
   await expectCurrentStep(page, 'About You');
 }
 
 async function completeAboutYou(page: Page) {
   await page.getByLabel('Name shown on your profile').fill('Taylor Mentor');
-  await page.getByPlaceholder('yourname').fill('mentor-e2e');
-  await expect(page.getByText('Checked on finish', { exact: true })).toBeVisible();
   await page.getByLabel('City, town, or location').fill('Kampala');
   await page.getByRole('textbox', { name: 'About me' }).fill('I help learners build confidence and practical skills.');
 }
@@ -41,14 +39,23 @@ test.beforeEach(async ({ page }) => {
   await openWizard(page);
 });
 
+test('shows the learner-centered setup visual and opens the first step', async ({ page }) => {
+  await page.goto(`${fixtureUrl}?intro=1`);
+  await expect(page.getByRole('heading', { name: 'Set up your Mentory profile', exact: true })).toBeVisible();
+  const photo = page.getByAltText('A diverse group of learners sharing ideas around a laptop');
+  await expect(photo).toBeVisible();
+  await expect.poll(() => photo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await expectCurrentStep(page, 'About You');
+});
+
 test('blocks invalid About You state and shows actionable validation feedback', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await expectCurrentStep(page, 'About You');
   await expect(page.getByRole('alert').filter({ hasText: 'Required.' })).toHaveCount(2);
-  await expect(page.getByText('Use 5–30 valid characters.', { exact: true })).toBeVisible();
   await expect(page.getByText('Add a short introduction.', { exact: true })).toBeVisible();
-  await expect(page.getByPlaceholder('yourname')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('Mentor username')).toHaveCount(0);
   await expect(page.getByLabel('City, town, or location')).toHaveAttribute('aria-invalid', 'true');
 
   await completeAboutYou(page);
@@ -98,27 +105,24 @@ test('navigates through four pages and restores saved form state after a reload'
   await expect(page.getByLabel('City, town, or location')).toHaveValue('Kampala');
 });
 
-test('defers username uniqueness checks until save and routes taken names back to About You', async ({ page }) => {
+test('publishes a profile without a duplicate Mentory username', async ({ page }) => {
   const firestoreRequests: string[] = [];
   page.on('request', request => {
     if (request.url().includes('firestore.googleapis.com')) firestoreRequests.push(request.url());
   });
-  await page.goto(`${fixtureUrl}?taken=mentor-e2e`);
-
+  await page.goto(fixtureUrl);
+  await expect(page.getByLabel('Mentor username')).toHaveCount(0);
   await completeAboutYou(page);
   await page.waitForTimeout(450);
   expect(firestoreRequests).toHaveLength(0);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await completeMentorshipAreas(page);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByLabel('Primary learners').check();
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await completeAboutAndMentorship(page);
   await page.getByRole('button', { name: 'Finish setup' }).click();
 
-  await expectCurrentStep(page, 'About You');
-  await expect(page.getByPlaceholder('yourname')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByText('Not available', { exact: true })).toBeVisible();
-  await expect(page.getByRole('alert')).toContainText('Taken. Choose another.');
+  const result = page.getByTestId('submitted-profile');
+  await expect(result).toBeVisible();
+  const submitted = JSON.parse((await result.textContent()) || '{}');
+  expect(submitted).not.toHaveProperty('username');
+  expect(submitted).not.toHaveProperty('usernameLower');
   expect(firestoreRequests).toHaveLength(0);
 });
 
