@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import type { ElementType } from 'react';
 import {
-  Bell, BarChart3, GraduationCap, HeartHandshake, Home, LogOut, MessageCircle,
-  MoreHorizontal, Moon, Settings, Sparkles, Sun, Users, UserRound, X,
+  Bell, BarChart3, HeartHandshake, Home, LogOut, MessageCircle,
+  MoreHorizontal, Moon, Settings, Sun, Users, UserRound, X,
 } from 'lucide-react';
 import type { UserRole } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
 import { useUnreadChatsCount } from '@/hooks/useUnreadChats';
 import { useUnreadNotificationsCount } from '@/hooks/useUnreadNotifications';
+import AskHannaIcon from '@/components/AskHannaIcon';
 
 interface DesktopNavbarProps {
   userRole: UserRole | null;
@@ -45,7 +46,7 @@ export function DesktopNavbar({ userRole }: DesktopNavbarProps) {
     const items: NavItem[] = [
       { label: 'Home', path: homeFor(userRole), icon: Home },
       { label: 'Teams', path: '/features/liv-teams', icon: Users },
-      { label: 'Mentory', path: '/mentory', icon: GraduationCap },
+      { label: 'Mentory', path: '/mentory', icon: HeartHandshake },
       { label: 'Chat', path: '/chat', icon: MessageCircle, badge: unreadChats > 0 ? String(unreadChats) : undefined },
     ];
     if (userRole === 'platform_admin') items.push({ label: 'Users', path: '/admin/users', icon: Users });
@@ -55,7 +56,7 @@ export function DesktopNavbar({ userRole }: DesktopNavbarProps) {
   const moreItems = useMemo<NavItem[]>(() => {
     const items: NavItem[] = [
       { label: 'LivFund', path: '/features/liv-fund', icon: HeartHandshake },
-      { label: 'Hanna AI', path: '/features/hanna-ai', icon: Sparkles },
+      { label: 'Hanna AI', path: '/features/hanna-ai', icon: AskHannaIcon },
       { label: 'Updates', path: '/updates', icon: Bell, badge: unreadNotifications > 0 ? String(unreadNotifications) : undefined },
       { label: 'Settings', path: '/settings', icon: Settings },
     ];
