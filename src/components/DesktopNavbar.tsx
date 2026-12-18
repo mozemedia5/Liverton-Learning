@@ -13,6 +13,7 @@ import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
 import { useUnreadChatsCount } from '@/hooks/useUnreadChats';
 import { useUnreadNotificationsCount } from '@/hooks/useUnreadNotifications';
 import AskHannaIcon from '@/components/AskHannaIcon';
+import { MentoryNavIcon, TeamsNavIcon } from '@/components/NavigationBrandIcons';
 
 interface DesktopNavbarProps {
   userRole: UserRole | null;
@@ -45,8 +46,8 @@ export function DesktopNavbar({ userRole }: DesktopNavbarProps) {
   const primaryItems = useMemo<NavItem[]>(() => {
     const items: NavItem[] = [
       { label: 'Home', path: homeFor(userRole), icon: Home },
-      { label: 'Teams', path: '/features/liv-teams', icon: Users },
-      { label: 'Mentory', path: '/mentory', icon: HeartHandshake },
+      { label: 'Teams', path: '/features/liv-teams', icon: TeamsNavIcon },
+      { label: 'Mentory', path: '/mentory', icon: MentoryNavIcon },
       { label: 'Chat', path: '/chat', icon: MessageCircle, badge: unreadChats > 0 ? String(unreadChats) : undefined },
     ];
     if (userRole === 'platform_admin') items.push({ label: 'Users', path: '/admin/users', icon: Users });

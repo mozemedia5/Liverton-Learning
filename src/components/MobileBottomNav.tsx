@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, MessageSquare, MoreHorizontal, Bell, Settings, X, Users, HeartHandshake, UserRound, LogOut, Moon, Sun } from 'lucide-react';
+import { Home, MessageSquare, MoreHorizontal, Bell, Settings, X, HeartHandshake, UserRound, LogOut, Moon, Sun } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
 import AskHannaIcon from '@/components/AskHannaIcon';
+import { MentoryNavIcon, TeamsNavIcon } from '@/components/NavigationBrandIcons';
 import { toast } from 'sonner';
 import { useUnreadChatsCount } from '@/hooks/useUnreadChats';
 import { useUnreadNotificationsCount } from '@/hooks/useUnreadNotifications';
@@ -15,7 +16,7 @@ type Role = 'student' | 'teacher' | 'parent' | 'school_admin' | 'platform_admin'
 const roleNavigation = (_role: Role, openMore: () => void): { main: NavItem[]; secondary: NavItem[] } => ({
   main: [
     { name: 'Home', path: '/dashboard', icon: Home },
-    { name: 'Teams', path: '/features/liv-teams', icon: Users },
+    { name: 'Teams', path: '/features/liv-teams', icon: TeamsNavIcon },
     { name: 'Chat', path: '/chat', icon: MessageSquare },
     { name: 'More', path: '#more', icon: MoreHorizontal, onClick: openMore },
   ],
@@ -24,7 +25,7 @@ const roleNavigation = (_role: Role, openMore: () => void): { main: NavItem[]; s
     { name: 'LivFund', path: '/features/liv-fund', icon: HeartHandshake },
     { name: 'Updates', path: '/updates', icon: Bell },
     { name: 'Hanna AI', path: '/features/hanna-ai', icon: AskHannaIcon },
-    { name: 'Mentory', path: '/mentory', icon: HeartHandshake },
+    { name: 'Mentory', path: '/mentory', icon: MentoryNavIcon },
     { name: 'Profile', path: '/profile', icon: UserRound },
     { name: 'Settings', path: '/settings', icon: Settings },
   ],
