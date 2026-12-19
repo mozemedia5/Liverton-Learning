@@ -4,7 +4,7 @@
  */
 
 import { db } from '@/lib/firebase';
-import { collection, addDoc, onSnapshot, query, serverTimestamp, where, type Unsubscribe } from 'firebase/firestore';
+import { collection, addDoc, onSnapshot, or, query, serverTimestamp, where, type Unsubscribe } from 'firebase/firestore';
 
 export interface NotificationPayload {
   title: string;
@@ -36,23 +36,23 @@ export function subscribeToVisibleNotifications(userId: string, email: string | 
   if (role === 'platform_admin') {
     return onSnapshot(notifications, snapshot => callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }))), error => onError?.(error as Error));
   }
-  const queries = [
-    query(notifications, where('targetUsers', 'array-contains', userId)),
-    query(notifications, where('targetAudience', 'array-contains', 'all')),
-    query(notifications, where('targetAudience', '==', 'all')),
-    query(notifications, where('senderId', '==', userId)),
-  ];
   const audience = notificationAudience(role);
-  if (audience) {
-    queries.push(query(notifications, where('targetAudience', 'array-contains', audience)));
-    queries.push(query(notifications, where('targetAudience', '==', audience)));
-  }
-  if (email) queries.push(query(notifications, where('targetEmail', '==', email.toLowerCase())));
-  const byId = new Map<string, VisibleNotificationRecord>();
+  const audiences = [...new Set(['all', ...(audience ? [audience] : []), ...(role && role !== 'platform_admin' ? [role] : [])])];
+  const filters = [
+    where('targetUsers', 'array-contains', userId),
+    where('senderId', '==', userId),
+    where('targetAudience', 'array-contains-any', audiences),
+    ...audiences.map(value => where('targetAudience', '==', value)),
+  ];
+  if (email) filters.push(where('targetEmail', '==', email.toLowerCase()));
+  const visibleQuery = query(notifications, or(...filters));
   const notifiedIds = new Set<string>();
   let initialized = false;
-  const emit = () => {
-    const records = [...byId.values()].sort((a, b) => ((b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)));
+  const stop = onSnapshot(visibleQuery, snapshot => {
+    const records = snapshot.docs
+      .map(item => ({ id: item.id, ...item.data() } as VisibleNotificationRecord))
+      .filter(record => isNotificationVisibleToUser(record, userId, email, role))
+      .sort((a, b) => ((b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)));
     callback(records);
     if (initialized && onNewNotification) {
       records.filter((record) => !notifiedIds.has(record.id)).forEach((record) => {
@@ -63,9 +63,8 @@ export function subscribeToVisibleNotifications(userId: string, email: string | 
       records.forEach((record) => notifiedIds.add(record.id));
       initialized = true;
     }
-  };
-  const stops = queries.map((notificationQuery) => onSnapshot(notificationQuery, snapshot => { snapshot.docs.forEach(item => byId.set(item.id, { id: item.id, ...item.data() })); emit(); }, error => onError?.(error as Error)));
-  return () => stops.forEach(stop => stop());
+  }, error => onError?.(error as Error));
+  return stop;
 }
 
 export interface EnrollmentNotificationParams {

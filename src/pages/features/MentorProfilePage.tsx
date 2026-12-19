@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Bell, BellRing, BookOpen, BriefcaseBusiness, CalendarDays, Check, CircleAlert, GraduationCap, Loader2, MapPin, MessageCircle, Phone, PlayCircle, Users, Video, X } from 'lucide-react';
+import { ArrowLeft, Bell, BellRing, BookOpen, BriefcaseBusiness, CalendarDays, Check, CircleAlert, GraduationCap, Handshake, Loader2, MapPin, MessageCircle, Phone, PlayCircle, Users, Video, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import { getMentorProfile, listMyMentorFollows, setMentorNotifications, toggleMentorFollow } from '@/services/mentoryService';
+import { getMentorProfile, listMyMentorFollows, listMentorships, listRequests, setMentorNotifications, toggleMentorFollow } from '@/services/mentoryService';
 import { getOrCreateChat } from '@/services/chatService';
-import type { MentorFollow, MentorProfile } from '@/types/mentory';
+import type { MentorFollow, MentorProfile, MentorRequest } from '@/types/mentory';
+import MentorshipRequestDialog from '@/pages/features/MentorshipRequestDialog';
 
 const socialNames: Record<string, string> = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', snapchat: 'Snapchat', linkedin: 'LinkedIn', reddit: 'Reddit', x: 'X', whatsapp: 'WhatsApp', website: 'Website' };
 const socialHref = (platform: string, value: string) => {
@@ -26,6 +27,8 @@ export default function MentorProfilePage() {
   const { currentUser, userData, userRole } = useAuth();
   const [profile, setProfile] = useState<MentorProfile | null>(null);
   const [follow, setFollow] = useState<MentorFollow | null>(null);
+  const [ownRequest, setOwnRequest] = useState<MentorRequest | null>(null);
+  const [requestOpen, setRequestOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
@@ -36,6 +39,7 @@ export default function MentorProfilePage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setOwnRequest(null);
     Promise.all([getMentorProfile(mentorId), uid ? listMyMentorFollows(uid) : Promise.resolve([])])
       .then(([mentor, follows]) => {
         if (!active) return;
@@ -43,6 +47,9 @@ export default function MentorProfilePage() {
         const ownFollow = (follows as MentorFollow[]).find(item => item.mentorId === mentorId) || null;
         setFollow(ownFollow);
         setNotifyChecked(Boolean(ownFollow?.notificationsEnabled));
+        if (uid) void listRequests(uid).then(requests => {
+          if (active) setOwnRequest(requests.find(item => item.menteeId === uid && item.mentorId === mentorId) || null);
+        }).catch(error => console.warn('Could not load this learner’s request status:', error));
       })
       .catch(() => { if (active) toast.error('Could not load this mentor profile.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -79,6 +86,17 @@ export default function MentorProfilePage() {
     finally { setBusy(false); }
   };
 
+  const openAcceptedMentorship = async () => {
+    if (!uid || !ownRequest || busy) return;
+    setBusy(true);
+    try {
+      const relationship = (await listMentorships(uid)).find(item => item.requestId === ownRequest.id);
+      if (!relationship) throw new Error('The mentorship workspace is not available yet. Please try again shortly.');
+      navigate(`/mentory/${relationship.id}`);
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not open the mentorship workspace.'); }
+    finally { setBusy(false); }
+  };
+
   const messageMentor = async () => {
     if (!uid || !profile || ownProfile || busy) return;
     setBusy(true);
@@ -104,7 +122,7 @@ export default function MentorProfilePage() {
       <div className="px-5 pb-6 sm:px-9 sm:pb-9">
         <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-16">
           <div className="flex min-w-0 items-end gap-4"><div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-[1.8rem] border-[5px] border-white bg-[#e5efe8] text-3xl font-bold text-slate-700 shadow-lg dark:border-slate-900 dark:bg-slate-800 dark:text-slate-100 sm:h-32 sm:w-32">{profile.profileImageUrl ? <img src={profile.profileImageUrl} alt={`${profile.displayName} portrait`} className="h-full w-full object-cover"/> : profile.displayName.slice(0, 1).toUpperCase()}</div><div className="min-w-0 pb-1"><p className="mb-1 text-[10px] font-bold uppercase tracking-[.18em] text-emerald-800 dark:text-emerald-300">{formats.includes('online') && formats.includes('in_person') ? 'Online · In person' : formats.includes('in_person') ? 'In-person mentoring' : 'Online mentoring'}</p><h1 className="truncate text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-3xl">{profile.displayName}</h1></div></div>
-          <div className="flex flex-wrap gap-2">{ownProfile ? <button onClick={() => navigate('/mentory')} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white">Edit profile</button> : <><button onClick={() => void runFollow()} disabled={busy} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm transition disabled:opacity-50 ${follow ? 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white' : 'bg-slate-900 text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900'}`}><Users size={16}/>{follow ? 'Following' : 'Follow'}</button><button onClick={() => { setNotifyChecked(Boolean(follow?.notificationsEnabled)); setNotifyOpen(true); }} title="Mentor update notifications" aria-label="Manage mentor update notifications" className={`grid h-11 w-11 place-items-center rounded-xl border shadow-sm transition ${follow?.notificationsEnabled ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}><BellRing size={18}/></button><button onClick={() => void messageMentor()} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[#7057c8] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#5e46b4] disabled:opacity-50"><MessageCircle size={16}/>Message</button></>}</div>
+        <div className="flex flex-wrap gap-2">{ownProfile ? <button onClick={() => navigate('/mentory')} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white">Edit profile</button> : <><button onClick={() => void runFollow()} disabled={busy} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm transition disabled:opacity-50 ${follow ? 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white' : 'bg-slate-900 text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900'}`}><Users size={16}/>{follow ? 'Following' : 'Follow'}</button><button onClick={() => ownRequest?.status === 'accepted' ? void openAcceptedMentorship() : ownRequest?.status === 'pending' ? navigate('/mentory') : setRequestOpen(true)} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-emerald-800 bg-white px-4 py-2.5 text-sm font-bold text-emerald-900 shadow-sm transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-600 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-slate-800"><Handshake size={16}/>{ownRequest?.status === 'pending' ? 'Request pending' : ownRequest?.status === 'accepted' ? 'Open mentorship workspace' : 'Request mentorship'}</button><button onClick={() => { setNotifyChecked(Boolean(follow?.notificationsEnabled)); setNotifyOpen(true); }} title="Mentor update notifications" aria-label="Manage mentor update notifications" className={`grid h-11 w-11 place-items-center rounded-xl border shadow-sm transition ${follow?.notificationsEnabled ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}><BellRing size={18}/></button><button onClick={() => void messageMentor()} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[#7057c8] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#5e46b4] disabled:opacity-50"><MessageCircle size={16}/>Message</button></>}</div>
         </div>
         <p className="mt-6 max-w-3xl text-lg font-bold leading-snug text-slate-800 dark:text-slate-100 sm:text-xl">{profile.headline}</p>
         {profile.location && <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300"><MapPin size={15}/>{profile.location}{profile.region ? `, ${profile.region}` : ''}</p>}
@@ -129,6 +147,7 @@ export default function MentorProfilePage() {
         {(socialEntries.length > 0 || profile.additionalLinks?.length) && <section className="rounded-3xl border border-white/80 bg-white p-6 shadow-[0_15px_40px_rgba(58,74,91,.07)] dark:border-slate-800 dark:bg-slate-900"><h2 className="text-lg font-extrabold text-slate-950 dark:text-white">Find me online</h2><div className="mt-4 flex flex-col gap-2">{socialEntries.map(([platform, raw]) => { const value = raw || ''; const href = socialHref(platform, value); return href ? <a key={platform} target="_blank" rel="noreferrer" href={href} className="flex items-center justify-between rounded-xl bg-[#f6f8f5] px-3.5 py-3 text-sm font-semibold text-slate-700 hover:bg-[#eef3ee] dark:bg-slate-800 dark:text-slate-200"><span>{socialNames[platform] || platform}</span><span className="max-w-[60%] truncate text-xs font-normal text-slate-500">{value}</span></a> : <p key={platform} className="text-xs text-slate-500">{socialNames[platform] || platform}: {value}</p>; })}{profile.whatsappUsername && !profile.socialLinks?.whatsapp && <a href={socialHref('whatsapp', profile.whatsappUsername)} target="_blank" rel="noreferrer" className="rounded-xl bg-[#f6f8f5] px-3.5 py-3 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">WhatsApp · {profile.whatsappUsername}</a>}{profile.additionalLinks?.map(link => <a key={`${link.label}:${link.url}`} target="_blank" rel="noreferrer" href={link.url} className="flex items-center justify-between rounded-xl bg-[#f6f8f5] px-3.5 py-3 text-sm font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200"><span>{link.label}</span><span className="max-w-[60%] truncate text-xs font-normal text-slate-500">{link.url}</span></a>)}</div></section>}
       </aside>
     </div>
+    {requestOpen && profile && <MentorshipRequestDialog open={requestOpen} profile={profile} uid={uid} menteeName={userData?.fullName || currentUser?.displayName || 'GoLearn member'} menteeRole={userRole || userData?.role || 'student'} onClose={() => setRequestOpen(false)} onSubmitted={input => setOwnRequest({ id: `${uid}__${mentorId}`, menteeId: uid, menteeName: userData?.fullName || currentUser?.displayName || 'GoLearn member', menteeRole: userRole || userData?.role || 'student', mentorId, mentorName: profile.displayName, mentorshipType: 'individual', ...input, status: 'pending' })}/>}
     {notifyOpen && <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) setNotifyOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="mentor-notifications-title" className="w-full max-w-md rounded-3xl border border-white/70 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900"><div className="flex items-start justify-between gap-4"><div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><Bell size={22}/></div><button onClick={() => setNotifyOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close notifications dialog"><X size={18}/></button></div><h2 id="mentor-notifications-title" className="mt-4 text-xl font-extrabold text-slate-950 dark:text-white">Exclusive mentor updates</h2><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Get notified when {profile.displayName} shares new lessons, videos, or mentoring opportunities. You can change this any time.</p><button onClick={() => setNotifyChecked(value => !value)} aria-pressed={notifyChecked} className="mt-5 flex w-full items-center justify-between rounded-2xl border border-slate-200 p-4 text-left dark:border-slate-700"><span><strong className="block text-sm">Mentor channel updates</strong><small className="mt-1 block text-xs text-slate-500">{notifyChecked ? 'Notifications are on' : 'Notifications are off'}</small></span><span className={`grid h-6 w-6 place-items-center rounded-full border ${notifyChecked ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 dark:border-slate-600'}`}>{notifyChecked && <Check size={15}/>}</span></button><div className="mt-5 flex gap-3"><button onClick={() => setNotifyOpen(false)} className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">Not now</button><button disabled={busy} onClick={() => void saveNotifications()} className="flex-1 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white dark:bg-white dark:text-slate-900">{busy ? 'Saving…' : 'Save preference'}</button></div></section></div>}
   </main>;
 }

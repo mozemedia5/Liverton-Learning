@@ -430,6 +430,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (userData?.role) {
         const roleRef = doc(db, userData.role + 's', currentUser.uid);
         await setDoc(roleRef, {
+          uid: currentUser.uid,
+          role: userData.role,
           ...profileUpdate,
           updatedAt: profileTimestamp,
         }, { merge: true });

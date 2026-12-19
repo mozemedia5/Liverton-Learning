@@ -10,8 +10,16 @@ service cloud.firestore {
     function currentUserData() {
       return get(/databases/$(database)/documents/users/$(currentUserId())).data;
     }
+    function notificationHasAudience(notification, audience) {
+      let value = notification.get('targetAudience', []);
+      return (value is list && value.hasAny([audience])) || (value is string && value == audience);
+    }
     function isPlatformAdmin() {
-      return isAuthenticated() && currentUserData().role == 'platform_admin';
+      return isAuthenticated() && (
+        request.auth.token.get('platform_admin', false) == true ||
+        (request.auth.token.get('email', '') == 'infoliverton@gmail.com' &&
+         request.auth.token.get('email_verified', false) == true)
+      );
     }
     function isSchoolAdmin() {
       return isAuthenticated() && currentUserData().role == 'school_admin';
@@ -29,17 +37,36 @@ service cloud.firestore {
       return isAuthenticated() && exists(/databases/$(database)/documents/mentorships/$(mentorshipId)) &&
         currentUserId() in get(/databases/$(database)/documents/mentorships/$(mentorshipId)).data.participants;
     }
-    function notificationHasAudience(notification, audience) {
-      let value = notification.get('targetAudience', []);
-      return (value is list && audience in value) || (value is string && value == audience);
-    }
     function currentUserSchoolId() {
       return currentUserData().schoolId;
+    }
+    // Platform admins have full Firestore read/write control. Production admin
+    // accounts should receive the platform_admin custom claim; the verified
+    // legacy owner email is retained as a migration path.
+    match /{document=**} {
+      allow read, write: if isPlatformAdmin();
     }
     match /users/{userId} {
       allow read: if isPlatformAdmin();
       allow write: if isPlatformAdmin();
-      allow read, write: if isAuthenticated() && currentUserId() == userId;
+      allow read: if isAuthenticated() && currentUserId() == userId;
+      // Public registration may select an ordinary account role, but never
+      // platform_admin. Privileged role and scope changes are admin-provisioned.
+      allow create: if isAuthenticated() && currentUserId() == userId &&
+        request.resource.data.get('role', 'student') in ['student', 'teacher', 'school_admin', 'parent'];
+      allow update: if isAuthenticated() && currentUserId() == userId &&
+        request.resource.data.get('role', null) == resource.data.get('role', null) &&
+        request.resource.data.get('schoolId', null) == resource.data.get('schoolId', null) &&
+        request.resource.data.get('linkedStudentIds', []) == resource.data.get('linkedStudentIds', []) &&
+        (request.resource.data.get('emailVerified', false) == resource.data.get('emailVerified', false) ||
+          request.resource.data.get('emailVerified', false) == request.auth.token.get('email_verified', false)) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'fullName', 'email', 'emailVerified', 'providerIds', 'setupProgress', 'updatedAt',
+          'username', 'usernameLower', 'profilePicture', 'profileImageUrl', 'phone', 'address',
+          'bio', 'sex', 'age', 'country', 'educationLevel', 'levelOfEducation', 'schoolName',
+          'subjects', 'subjectsTaught', 'experience', 'hannaPersonalization'
+        ]);
+      allow delete: if isAuthenticated() && currentUserId() == userId;
       allow read: if isSchoolAdmin() &&
         (resource.data.schoolId == currentUserSchoolId() ||
          resource.data.role == 'teacher' && resource.data.schoolId == currentUserSchoolId() ||
@@ -54,7 +81,32 @@ service cloud.firestore {
         resource.data.role == 'student' &&
         currentUserData().linkedStudentIds != null &&
         userId in currentUserData().linkedStudentIds;
-      allow create: if isAuthenticated() && currentUserId() == userId;
+    }
+    // Role-specific user mirrors are private to their owner; they must not be
+    // writable by arbitrary authenticated users through the generic fallback.
+    match /students/{userId} {
+      allow read, write: if isPlatformAdmin();
+      allow read: if isAuthenticated() && currentUserId() == userId;
+      allow create, update: if isAuthenticated() && currentUserId() == userId && request.resource.data.uid == userId && request.resource.data.role == 'student';
+      allow delete: if isAuthenticated() && currentUserId() == userId;
+    }
+    match /teachers/{userId} {
+      allow read, write: if isPlatformAdmin();
+      allow read: if isAuthenticated() && currentUserId() == userId;
+      allow create, update: if isAuthenticated() && currentUserId() == userId && request.resource.data.uid == userId && request.resource.data.role == 'teacher';
+      allow delete: if isAuthenticated() && currentUserId() == userId;
+    }
+    match /parents/{userId} {
+      allow read, write: if isPlatformAdmin();
+      allow read: if isAuthenticated() && currentUserId() == userId;
+      allow create, update: if isAuthenticated() && currentUserId() == userId && request.resource.data.uid == userId && request.resource.data.role == 'parent';
+      allow delete: if isAuthenticated() && currentUserId() == userId;
+    }
+    match /school_admins/{userId} {
+      allow read, write: if isPlatformAdmin();
+      allow read: if isAuthenticated() && currentUserId() == userId;
+      allow create, update: if isAuthenticated() && currentUserId() == userId && request.resource.data.uid == userId && request.resource.data.role == 'school_admin';
+      allow delete: if isAuthenticated() && currentUserId() == userId;
     }
     match /schools/{schoolId} {
       allow read, write: if isPlatformAdmin();
@@ -120,17 +172,15 @@ service cloud.firestore {
       allow write: if isPlatformAdmin();
     }
     match /notifications/{notificationId} {
-      allow read: if isPlatformAdmin() ||
-        (isAuthenticated() && (
-          currentUserId() in resource.data.get('targetUsers', []) ||
-          resource.data.get('targetEmail', '') == request.auth.token.email ||
-          resource.data.get('senderId', '') == currentUserId() ||
-          notificationHasAudience(resource.data, 'all') ||
-          (isStudent() && notificationHasAudience(resource.data, 'students')) ||
-          (isTeacher() && notificationHasAudience(resource.data, 'teachers')) ||
-          (isParent() && notificationHasAudience(resource.data, 'parents')) ||
-          (isSchoolAdmin() && notificationHasAudience(resource.data, 'school_admins'))
-        ));
+      allow read: if isPlatformAdmin();
+      allow read: if isAuthenticated() && 'targetUsers' in resource.data && resource.data.targetUsers is list && resource.data.targetUsers.hasAny([currentUserId()]);
+      allow read: if isAuthenticated() && resource.data.get('senderId', '') == currentUserId();
+      allow read: if isAuthenticated() && resource.data.get('targetEmail', '') == request.auth.token.email;
+      allow read: if isAuthenticated() && notificationHasAudience(resource.data, 'all');
+      allow read: if isStudent() && (notificationHasAudience(resource.data, 'students') || notificationHasAudience(resource.data, 'student'));
+      allow read: if isTeacher() && (notificationHasAudience(resource.data, 'teachers') || notificationHasAudience(resource.data, 'teacher'));
+      allow read: if isParent() && (notificationHasAudience(resource.data, 'parents') || notificationHasAudience(resource.data, 'parent'));
+      allow read: if isSchoolAdmin() && (notificationHasAudience(resource.data, 'school_admins') || notificationHasAudience(resource.data, 'school_admin'));
       allow create, update: if isPlatformAdmin();
       allow create: if isAuthenticated() &&
         request.resource.data.get('notificationType', '') == 'team_announcement' &&
@@ -167,6 +217,11 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'isHidden','isRead','updatedAt','setupPercentage','missingSteps','role'
         ]);
+      allow update: if isAuthenticated() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']) &&
+        resource.data.get('readBy', []) is list && request.resource.data.get('readBy', []) is list &&
+        currentUserId() in request.resource.data.get('readBy', []) &&
+        resource.data.get('readBy', []).toSet().difference(request.resource.data.get('readBy', []).toSet()).size() == 0;
       allow delete: if isPlatformAdmin();
     }
     match /chats/{chatId} {
@@ -231,13 +286,6 @@ service cloud.firestore {
              currentUserId() in get(/databases/$(database)/documents/documents/$(documentId)).data.sharedWith));
       }
     }
-    match /quizzes/{quizId} {
-      allow read, write: if isPlatformAdmin();
-      allow read, write: if isTeacher();
-      allow read: if isStudent();
-      allow read: if isParent();
-      allow read: if isSchoolAdmin();
-    }
     match /attendance/{recordId} {
       allow read, write: if isPlatformAdmin();
       allow read, write: if isSchoolAdmin() &&
@@ -292,24 +340,6 @@ service cloud.firestore {
       allow update: if isAuthenticated() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'views']);
       allow delete: if isTeacher() && resource.data.teacherId == currentUserId();
-    }
-    match /events/{eventId} {
-      allow read, write: if isPlatformAdmin();
-      allow get, list: if isAuthenticated() &&
-        resource.data.creatorRole == 'platform_admin' &&
-        resource.data.visibility == 'public';
-      allow get, list: if isAuthenticated() &&
-        resource.data.creatorRole == 'platform_admin' &&
-        resource.data.visibility == 'school' &&
-        resource.data.schoolId == currentUserSchoolId();
-      allow get, list: if isAuthenticated() &&
-        resource.data.createdBy == currentUserId();
-      allow create: if isAuthenticated() &&
-        request.resource.data.createdBy == currentUserId() &&
-        (isPlatformAdmin() || request.resource.data.visibility == 'private');
-      allow update, delete: if isAuthenticated() &&
-        resource.data.createdBy == currentUserId() &&
-        (isPlatformAdmin() || request.resource.data.visibility == 'private');
     }
     match /hannaChats/{chatId} {
       // Hanna AI transcripts are private to their owner.
@@ -497,36 +527,6 @@ service cloud.firestore {
       allow update: if isPlatformAdmin();
       allow delete: if isPlatformAdmin();
     }
-    match /livmart_orders/{orderId} {
-      allow read: if isPlatformAdmin() || (isAuthenticated() && (resource.data.buyerId == currentUserId() || resource.data.sellerId == currentUserId()));
-      allow create: if isAuthenticated() && request.resource.data.buyerId == currentUserId() && get(/databases/$(database)/documents/marketplace_items/$(request.resource.data.listingId)).data.status == 'Listed' && request.resource.data.status == 'Payment Pending';
-      allow update: if isPlatformAdmin();
-      allow delete: if false;
-    }
-    match /marketplace_items/{itemId} {
-      allow read: if isPlatformAdmin() ||
-        (isAuthenticated() && resource.data.status in ['Approved', 'Listed']);
-      allow read: if isAuthenticated() && resource.data.sellerId == currentUserId();
-      allow create: if isAuthenticated() &&
-        request.resource.data.sellerId == currentUserId() &&
-        request.resource.data.teamId is string &&
-        request.resource.data.status == 'Marketplace Review';
-      allow update: if isPlatformAdmin();
-      allow update: if isAuthenticated() &&
-        resource.data.sellerId == currentUserId() &&
-        resource.data.status == 'Marketplace Review' &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'title', 'description', 'category', 'deliverables', 'licensingTerms',
-          'deliveryMethod', 'supportTerms', 'updatedAt'
-        ]);
-      allow update: if isAuthenticated() &&
-        resource.data.status in ['Approved', 'Listed'] &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'ratings', 'downloadsCount', 'purchasesCount'
-        ]);
-      allow delete: if isPlatformAdmin() ||
-        (isAuthenticated() && resource.data.sellerId == currentUserId() && resource.data.status == 'Marketplace Review');
-    }
     match /ai_usage/{usageId} {
       allow read: if isPlatformAdmin() || (isAuthenticated() && resource.data.userId == currentUserId());
       allow write: if false;
@@ -552,17 +552,6 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && request.resource.data.userId == currentUserId() && request.resource.data.courseId is string;
       allow update, delete: if isPlatformAdmin();
-    }
-    match /moduleProgress/{progressId} {
-      allow read: if isAuthenticated() && resource.data.studentId == currentUserId();
-      allow create, update: if isAuthenticated() && request.resource.data.studentId == currentUserId();
-      allow delete: if isAuthenticated() && resource.data.studentId == currentUserId();
-    }
-    match /moduleSubmissions/{submissionId} {
-      allow read: if isAuthenticated() && (resource.data.studentId == currentUserId() || resource.data.teacherId == currentUserId());
-      allow create: if isAuthenticated() && request.resource.data.studentId == currentUserId();
-      allow update: if isAuthenticated() && (resource.data.studentId == currentUserId() || resource.data.teacherId == currentUserId());
-      allow delete: if isAuthenticated() && resource.data.studentId == currentUserId();
     }
     match /payments/{paymentId} {
       allow read: if isAuthenticated() && resource.data.userId == currentUserId();
@@ -752,8 +741,7 @@ service cloud.firestore {
           'activities', 'activityLogs', 'assignments',
           'enrollments', 'hanna_queue', 'lessonHistory',
           'messages', 'parentStudentLinks',
-          'quizAttempts', 'quiz_attempts', 'studentEnrollments', 'zoomLessons',
-          'students', 'teachers', 'parents', 'school_admins'
+          'studentEnrollments', 'zoomLessons'
         ]);
     }
   }
