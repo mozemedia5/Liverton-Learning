@@ -15,7 +15,7 @@ import { toast } from 'sonner';
 import {
   Users, Plus, Search, Compass, Bookmark, Store, Landmark,
   Settings as SettingsIcon, Globe, Languages, Mail, ArrowRight,
-  Loader2, Pencil, Trash2, Download, Star, Heart, LayoutGrid, Sparkles, MoreHorizontal, Check
+  Loader2, Pencil, Trash2, Download, Star, Heart, LayoutGrid, Sparkles, MoreVertical, Check
 } from 'lucide-react';
 import { enhanceTextWithHanna } from '@/lib/hannaGemini';
 import {
@@ -59,6 +59,7 @@ export default function LivTeams() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [joiningTeamId, setJoiningTeamId] = useState<string | null>(null);
+  const [savingTeamIds, setSavingTeamIds] = useState<Set<string>>(new Set());
 
   // Creation wizard state
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -179,13 +180,29 @@ export default function LivTeams() {
   };
 
   const handleToggleSave = async (teamId: string) => {
-    if (!currentUser) return;
+    if (!currentUser || savingTeamIds.has(teamId)) return;
+    const uid = currentUser.uid;
+    const wasSaved = teams.find(t => t.id === teamId)?.savedByUsers?.includes(uid) ?? false;
+    // Optimistic update: the bookmark responds instantly, then syncs with Firestore.
+    setSavingTeamIds(prev => new Set(prev).add(teamId));
+    setTeams(prev => prev.map(t => t.id === teamId
+      ? { ...t, savedByUsers: wasSaved ? (t.savedByUsers || []).filter(id => id !== uid) : [...(t.savedByUsers || []), uid] }
+      : t));
     try {
-      const saved = await toggleSaveTeam(teamId, currentUser.uid);
+      const saved = await toggleSaveTeam(teamId, uid);
+      if (saved !== !wasSaved) {
+        setTeams(prev => prev.map(t => t.id === teamId
+          ? { ...t, savedByUsers: saved ? [...new Set([...(t.savedByUsers || []), uid])] : (t.savedByUsers || []).filter(id => id !== uid) }
+          : t));
+      }
       toast.success(saved ? 'Added to Saved Teams' : 'Removed from Saved Teams');
-      loadData();
     } catch {
+      setTeams(prev => prev.map(t => t.id === teamId
+        ? { ...t, savedByUsers: wasSaved ? [...new Set([...(t.savedByUsers || []), uid])] : (t.savedByUsers || []).filter(id => id !== uid) }
+        : t));
       toast.error('Failed to update save status');
+    } finally {
+      setSavingTeamIds(prev => { const next = new Set(prev); next.delete(teamId); return next; });
     }
   };
 
@@ -297,6 +314,11 @@ export default function LivTeams() {
     [fundingItems]
   );
 
+  // Small blue count placed right after its label — no brackets, e.g. "My Teams  3"
+  const CountBadge = ({ value }: { value: number }) => (
+    <span className="ml-2 text-sm font-semibold text-blue-600 dark:text-blue-400">{value}</span>
+  );
+
   /* ------------------------------ Shared renderers ------------------------------ */
 
   const renderTeamCard = (team: Team, mode: 'discover' | 'mine' | 'saved' | 'home') => {
@@ -310,7 +332,7 @@ export default function LivTeams() {
           <CardContent className="p-3 flex items-center gap-3">
             <div className="rounded-xl border border-slate-100 dark:border-white/5 shadow-sm overflow-hidden flex-shrink-0"><TeamLogo name={team.name} logoUrl={team.logoUrl} size="md" /></div>
             <div className="min-w-0 flex-1"><CardTitle className="text-sm font-extrabold truncate text-slate-800 dark:text-slate-100">{team.name}</CardTitle><p className="text-xs text-slate-400 flex items-center gap-1"><Users className="w-3 h-3 text-emerald-500" /> {team.members.length} member{team.members.length !== 1 ? 's' : ''}</p></div>
-            <Button size="icon" variant="ghost" aria-label={isSaved ? 'Unsave team' : 'Save team'} onClick={() => handleToggleSave(team.id)} className={`w-8 h-8 rounded-full flex-shrink-0 ${isSaved ? 'text-amber-500' : 'text-slate-400'}`}><Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} /></Button>
+            <Button size="icon" variant="ghost" aria-label={isSaved ? 'Unsave team' : 'Save team'} aria-pressed={isSaved} disabled={savingTeamIds.has(team.id)} onClick={() => void handleToggleSave(team.id)} className={`w-10 h-10 rounded-full flex-shrink-0 transition-colors ${isSaved ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'} ${savingTeamIds.has(team.id) ? 'opacity-50 pointer-events-none' : ''}`}><Bookmark className={`w-5 h-5 ${isSaved ? 'fill-current' : ''}`} /></Button>
             <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-xs h-8 px-3 font-bold flex-shrink-0" disabled={isFull || joiningTeamId === team.id} onClick={() => handleJoinTeam(team)}>{joiningTeamId === team.id ? <Loader2 className="w-3 h-3 animate-spin" /> : isFull ? 'Full' : 'Join'}</Button>
           </CardContent>
         </Card>
@@ -382,8 +404,8 @@ export default function LivTeams() {
             )}
             {mode === 'saved' && (
               <>
-                <Button size="sm" variant="ghost" className="text-red-500" onClick={() => handleToggleSave(team.id)}>
-                  Unsave
+                <Button size="sm" variant="ghost" className="text-red-500" disabled={savingTeamIds.has(team.id)} onClick={() => void handleToggleSave(team.id)}>
+                  {savingTeamIds.has(team.id) ? 'Saving…' : 'Unsave'}
                 </Button>
                 <Button
                   size="sm"
@@ -416,62 +438,60 @@ export default function LivTeams() {
     <div className="liv-livteams-page space-y-6">
       <SEO title="Liv Teams" description="Collaborative workspaces for revision groups, clubs, projects, savings and innovation on Liverton Learning." noIndex />
 
-      {/* Page header — plain title, navigation in the upper-right ellipsis menu */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Liv Teams</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Collaborative workspaces for revision groups, clubs, projects, savings and innovation.
-          </p>
-        </div>
+      {/* Page header — plain title only, navigation in the upper-right ellipsis menu */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="liv-title-serif min-w-0 text-[28px] leading-tight font-semibold text-slate-900 dark:text-white">Liv Teams</h1>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Liv Teams navigation" className="rounded-full flex-shrink-0">
-              <MoreHorizontal className="w-5 h-5" />
+            <Button variant="ghost" size="icon" aria-label="Liv Teams navigation" className="h-11 w-11 rounded-full flex-shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <MoreVertical className="w-7 h-7" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="rounded-xl">
-            <DropdownMenuItem onSelect={() => setActiveTab('home')}>
-              <LayoutGrid className="w-4 h-4 mr-2" /> Team Dashboard
-              {activeTab === 'home' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+          <DropdownMenuContent align="end" className="liv-menu-serif w-72 rounded-3xl p-2 shadow-xl">
+            <DropdownMenuItem onSelect={() => setActiveTab('home')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
+              <LayoutGrid className="w-6 h-6 mr-3 shrink-0" /> Team Dashboard
+              {activeTab === 'home' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('featured')}>
-              <Star className="w-4 h-4 mr-2" /> Featured Teams
-              {activeTab === 'featured' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            <DropdownMenuItem onSelect={() => setActiveTab('featured')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
+              <Star className="w-6 h-6 mr-3 shrink-0" /> Featured Teams
+              {activeTab === 'featured' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('my-teams')}>
-              <Users className="w-4 h-4 mr-2" /> My Teams ({myTeams.length})
-              {activeTab === 'my-teams' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            <DropdownMenuItem onSelect={() => setActiveTab('my-teams')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
+              <Users className="w-6 h-6 mr-3 shrink-0" /> My Teams
+              <CountBadge value={myTeams.length} />
+              {activeTab === 'my-teams' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('discover')}>
-              <Compass className="w-4 h-4 mr-2" /> Discover Teams
-              {activeTab === 'discover' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            <DropdownMenuItem onSelect={() => setActiveTab('discover')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
+              <Compass className="w-6 h-6 mr-3 shrink-0" /> Discover Teams
+              {activeTab === 'discover' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('invitations')}>
-              <Mail className="w-4 h-4 mr-2" /> Invitations ({invitations.length})
-              {activeTab === 'invitations' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            <DropdownMenuItem onSelect={() => setActiveTab('invitations')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
+              <Mail className="w-6 h-6 mr-3 shrink-0" /> Invitations
+              <CountBadge value={invitations.length} />
+              {activeTab === 'invitations' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('saved')}>
-              <Bookmark className="w-4 h-4 mr-2" /> Saved Teams ({savedTeams.length})
-              {activeTab === 'saved' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            <DropdownMenuItem onSelect={() => setActiveTab('saved')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
+              <Bookmark className="w-6 h-6 mr-3 shrink-0" /> Saved Teams
+              <CountBadge value={savedTeams.length} />
+              {activeTab === 'saved' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('marketplace')}>
-              <Store className="w-4 h-4 mr-2" /> Marketplace
-              {activeTab === 'marketplace' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            <DropdownMenuItem onSelect={() => setActiveTab('marketplace')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
+              <Store className="w-6 h-6 mr-3 shrink-0" /> Marketplace
+              {activeTab === 'marketplace' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('funding')}>
-              <Landmark className="w-4 h-4 mr-2" /> Funding Campaigns
-              {activeTab === 'funding' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            <DropdownMenuItem onSelect={() => setActiveTab('funding')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
+              <Landmark className="w-6 h-6 mr-3 shrink-0" /> Funding Campaigns
+              {activeTab === 'funding' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('settings')}>
-              <SettingsIcon className="w-4 h-4 mr-2" /> Settings
-              {activeTab === 'settings' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            <DropdownMenuItem onSelect={() => setActiveTab('settings')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
+              <SettingsIcon className="w-6 h-6 mr-3 shrink-0" /> Settings
+              {activeTab === 'settings' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
             </DropdownMenuItem>
             {myTeams.length === 0 && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setCreateDialogOpen(true)}>
-                  <Plus className="w-4 h-4 mr-2" /> Create Team
+                <DropdownMenuItem onSelect={() => setCreateDialogOpen(true)} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
+                  <Plus className="w-6 h-6 mr-3 shrink-0" /> Create Team
                 </DropdownMenuItem>
               </>
             )}
@@ -510,10 +530,10 @@ export default function LivTeams() {
         {/* ============================ HOME ============================ */}
         <TabsContent value="home" className="space-y-6 outline-none">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <LivStatCard icon={<Users className="w-6 h-6" />} label="My Teams" value={myTeams.length} color="emerald" size="lg" onClick={() => setActiveTab('my-teams')} />
-            <LivStatCard icon={<Mail className="w-6 h-6" />} label="Pending Invites" value={invitations.length} color="blue" size="lg" onClick={() => setActiveTab('invitations')} />
-            <LivStatCard icon={<Bookmark className="w-6 h-6" />} label="Saved Teams" value={savedTeams.length} color="amber" size="lg" onClick={() => setActiveTab('saved')} />
-            <LivStatCard icon={<Store className="w-6 h-6" />} label="Marketplace Items" value={marketplaceItems.length} color="purple" size="lg" onClick={() => setActiveTab('marketplace')} />
+            <LivStatCard icon={<Users className="w-5 h-5" />} label="My Teams" value={myTeams.length} color="emerald" onClick={() => setActiveTab('my-teams')} />
+            <LivStatCard icon={<Mail className="w-5 h-5" />} label="Pending Invites" value={invitations.length} color="blue" onClick={() => setActiveTab('invitations')} />
+            <LivStatCard icon={<Bookmark className="w-5 h-5" />} label="Saved Teams" value={savedTeams.length} color="amber" onClick={() => setActiveTab('saved')} />
+            <LivStatCard icon={<Store className="w-5 h-5" />} label="Marketplace Items" value={marketplaceItems.length} color="purple" onClick={() => setActiveTab('marketplace')} />
           </div>
 
           {/* MY TEAMS DISPLAYED FIRST WHEN USER HAS TEAMS */}
@@ -521,7 +541,7 @@ export default function LivTeams() {
             <div className="space-y-4">
               <LivSectionHeader title="Your Workspaces" subtitle="Teams you belong to. Click to open your workspace.">
                 <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setActiveTab('my-teams')}>
-                  View all ({myTeams.length}) <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                  View all <CountBadge value={myTeams.length} /> <ArrowRight className="w-3.5 h-3.5 ml-1" />
                 </Button>
               </LivSectionHeader>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

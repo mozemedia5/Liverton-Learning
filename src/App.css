@@ -1198,6 +1198,11 @@ body {
 }
 
 .liv-tearn-page .liv-tearn-header,
+/* Liv Teams page: serif title + ellipsis menu words matched to the reference menu */
+.liv-livteams-page .liv-title-serif, .liv-livteams-page .liv-menu-serif, .liv-livteams-page .liv-menu-item { font-family: Georgia, 'Times New Roman', Times, serif; }
+.liv-livteams-page .liv-menu-item svg { width: 24px; height: 24px; }
+.liv-livteams-page [data-slot='card'] { padding: 0; }
+.liv-livteams-page [data-slot='card-content'] { padding: 16px; }
 .liv-livteams-page .liv-livteams-header,
 .liv-livteams-workspace .liv-livteams-workspace-header {
   background: rgba(255, 255, 253, .92) !important;
