@@ -21,24 +21,9 @@ service cloud.firestore {
          request.auth.token.get('email_verified', false) == true)
       );
     }
-    function isSchoolAdmin() {
-      return isAuthenticated() && currentUserData().role == 'school_admin';
-    }
-    function isTeacher() {
-      return isAuthenticated() && currentUserData().role == 'teacher';
-    }
-    function isParent() {
-      return isAuthenticated() && currentUserData().role == 'parent';
-    }
-    function isStudent() {
-      return isAuthenticated() && currentUserData().role == 'student';
-    }
     function isMentoryMember(mentorshipId) {
       return isAuthenticated() && exists(/databases/$(database)/documents/mentorships/$(mentorshipId)) &&
         currentUserId() in get(/databases/$(database)/documents/mentorships/$(mentorshipId)).data.participants;
-    }
-    function currentUserSchoolId() {
-      return currentUserData().schoolId;
     }
     // Platform admins have full Firestore read/write control. Production admin
     // accounts should receive the platform_admin custom claim; the verified
@@ -67,86 +52,8 @@ service cloud.firestore {
           'subjects', 'subjectsTaught', 'experience', 'hannaPersonalization'
         ]);
       allow delete: if isAuthenticated() && currentUserId() == userId;
-      allow read: if isSchoolAdmin() &&
-        (resource.data.schoolId == currentUserSchoolId() ||
-         resource.data.role == 'teacher' && resource.data.schoolId == currentUserSchoolId() ||
-         resource.data.role == 'student' && resource.data.schoolId == currentUserSchoolId());
-      allow read: if isTeacher() &&
-        resource.data.role == 'student' &&
-        resource.data.schoolId == currentUserSchoolId();
-      allow read: if isTeacher() &&
-        resource.data.role == 'teacher' &&
-        resource.data.schoolId == currentUserSchoolId();
-      allow read: if isParent() &&
-        resource.data.role == 'student' &&
-        currentUserData().linkedStudentIds != null &&
-        userId in currentUserData().linkedStudentIds;
     }
-    // Role-specific user mirrors are private to their owner; they must not be
-    // writable by arbitrary authenticated users through the generic fallback.
-    match /students/{userId} {
-      allow read, write: if isPlatformAdmin();
-      allow read: if isAuthenticated() && currentUserId() == userId;
-      allow create, update: if isAuthenticated() && currentUserId() == userId && request.resource.data.uid == userId && request.resource.data.role == 'student';
-      allow delete: if isAuthenticated() && currentUserId() == userId;
-    }
-    match /teachers/{userId} {
-      allow read, write: if isPlatformAdmin();
-      allow read: if isAuthenticated() && currentUserId() == userId;
-      allow create, update: if isAuthenticated() && currentUserId() == userId && request.resource.data.uid == userId && request.resource.data.role == 'teacher';
-      allow delete: if isAuthenticated() && currentUserId() == userId;
-    }
-    match /parents/{userId} {
-      allow read, write: if isPlatformAdmin();
-      allow read: if isAuthenticated() && currentUserId() == userId;
-      allow create, update: if isAuthenticated() && currentUserId() == userId && request.resource.data.uid == userId && request.resource.data.role == 'parent';
-      allow delete: if isAuthenticated() && currentUserId() == userId;
-    }
-    match /school_admins/{userId} {
-      allow read, write: if isPlatformAdmin();
-      allow read: if isAuthenticated() && currentUserId() == userId;
-      allow create, update: if isAuthenticated() && currentUserId() == userId && request.resource.data.uid == userId && request.resource.data.role == 'school_admin';
-      allow delete: if isAuthenticated() && currentUserId() == userId;
-    }
-    match /schools/{schoolId} {
-      allow read, write: if isPlatformAdmin();
-      allow read: if isAuthenticated();
-      allow write: if isSchoolAdmin() &&
-        currentUserData().schoolId == schoolId;
-    }
-    match /courses/{courseId} {
-      function hasPublishFields() {
-        return request.resource.data.title is string && request.resource.data.title.size() > 0 &&
-          request.resource.data.description is string && request.resource.data.description.size() > 0 &&
-          request.resource.data.teacherId is string && request.resource.data.teacherId == currentUserId() &&
-          request.resource.data.teacherName is string && request.resource.data.teacherName.size() > 0 &&
-          request.resource.data.subject is string && request.resource.data.subject.size() > 0 &&
-          request.resource.data.currency is string && request.resource.data.currency.size() > 0 &&
-          request.resource.data.price is number && request.resource.data.price >= 0 &&
-          request.resource.data.visibility in ['public', 'unlisted'] &&
-          request.resource.data.materials is list && request.resource.data.materials.size() > 0 &&
-          request.resource.data.lessons is number && request.resource.data.lessons > 0;
-      }
-      allow read, write: if isPlatformAdmin();
-      allow read: if isSchoolAdmin() &&
-        resource.data.schoolId == currentUserSchoolId();
-      allow create: if isSchoolAdmin() &&
-        request.resource.data.schoolId == currentUserSchoolId();
-      allow read: if isTeacher() &&
-        (resource.data.teacherId == currentUserId() ||
-         resource.data.schoolId == currentUserSchoolId());
-      allow create: if isTeacher() &&
-        request.resource.data.teacherId == currentUserId() &&
-        (request.resource.data.status != 'active' || hasPublishFields());
-      allow update: if isTeacher() &&
-        resource.data.teacherId == currentUserId() &&
-        request.resource.data.teacherId == resource.data.teacherId &&
-        (request.resource.data.status != 'active' || hasPublishFields());
-      allow read: if isStudent() &&
-        (currentUserId() in resource.data.get('enrolledStudents', []) ||
-         (resource.data.status == 'active' && resource.data.get('visibility', 'public') in ['public', 'unlisted']));
-      allow read: if isParent();
-    }
+    // Mentory and Liv Teams rules below are scoped to authenticated participants.
     match /announcements/{announcementId} {
       allow read: if isAuthenticated();
       allow write: if isPlatformAdmin();
@@ -162,11 +69,7 @@ service cloud.firestore {
         resource.data.expiresAt > request.time &&
         (
           resource.data.targetAudience == 'all' ||
-          resource.data.get('targetRoles', []).hasAny(['all']) ||
-          (isStudent() && (resource.data.targetAudience == 'students' || resource.data.get('targetRoles', []).hasAny(['students']))) ||
-          (isTeacher() && (resource.data.targetAudience == 'teachers' || resource.data.get('targetRoles', []).hasAny(['teachers']))) ||
-          (isParent() && (resource.data.targetAudience == 'parents' || resource.data.get('targetRoles', []).hasAny(['parents']))) ||
-          (isSchoolAdmin() && (resource.data.targetAudience == 'school_admins' || resource.data.get('targetRoles', []).hasAny(['school_admins'])))
+          resource.data.get('targetRoles', []).hasAny(['all'])
         )
       );
       allow write: if isPlatformAdmin();
@@ -177,10 +80,6 @@ service cloud.firestore {
       allow read: if isAuthenticated() && resource.data.get('senderId', '') == currentUserId();
       allow read: if isAuthenticated() && resource.data.get('targetEmail', '') == request.auth.token.email;
       allow read: if isAuthenticated() && notificationHasAudience(resource.data, 'all');
-      allow read: if isStudent() && (notificationHasAudience(resource.data, 'students') || notificationHasAudience(resource.data, 'student'));
-      allow read: if isTeacher() && (notificationHasAudience(resource.data, 'teachers') || notificationHasAudience(resource.data, 'teacher'));
-      allow read: if isParent() && (notificationHasAudience(resource.data, 'parents') || notificationHasAudience(resource.data, 'parent'));
-      allow read: if isSchoolAdmin() && (notificationHasAudience(resource.data, 'school_admins') || notificationHasAudience(resource.data, 'school_admin'));
       allow create, update: if isPlatformAdmin();
       allow create: if isAuthenticated() &&
         request.resource.data.get('notificationType', '') == 'team_announcement' &&
@@ -286,23 +185,12 @@ service cloud.firestore {
              currentUserId() in get(/databases/$(database)/documents/documents/$(documentId)).data.sharedWith));
       }
     }
-    match /attendance/{recordId} {
-      allow read, write: if isPlatformAdmin();
-      allow read, write: if isSchoolAdmin() &&
-        resource.data.schoolId == currentUserSchoolId();
-      allow read, write: if isTeacher() &&
-        resource.data.schoolId == currentUserSchoolId();
-      allow read: if isStudent() &&
-        resource.data.studentId == currentUserId();
-      allow read: if isParent();
-    }
     match /payments/{paymentId} {
       allow read, write: if isPlatformAdmin();
       allow read: if isAuthenticated() &&
         resource.data.userId == currentUserId();
       allow create: if isAuthenticated() &&
         request.resource.data.userId == currentUserId();
-      allow read: if isSchoolAdmin();
     }
     match /dashboardBanners/{bannerId} {
       allow read: if true;
@@ -329,17 +217,6 @@ service cloud.firestore {
       allow update: if isPlatformAdmin();
       allow delete: if isPlatformAdmin() ||
         (isAuthenticated() && resource.data.createdBy == currentUserId() && resource.data.status == 'pending');
-    }
-    match /shorts/{shortId} {
-      allow read: if isAuthenticated();
-      allow create: if isTeacher() &&
-        request.resource.data.teacherId == currentUserId() &&
-        ((request.resource.data.get('courseId', null) != null && request.resource.data.get('lessonId', null) == null) ||
-         (request.resource.data.get('courseId', null) == null && request.resource.data.get('lessonId', null) != null));
-      allow update: if isTeacher() && resource.data.teacherId == currentUserId();
-      allow update: if isAuthenticated() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'views']);
-      allow delete: if isTeacher() && resource.data.teacherId == currentUserId();
     }
     match /hannaChats/{chatId} {
       // Hanna AI transcripts are private to their owner.
@@ -548,23 +425,9 @@ service cloud.firestore {
     match /liveLessonArenaChats/{chatId} {
       allow read, write: if isAuthenticated();
     }
-    match /courseViews/{viewId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && request.resource.data.userId == currentUserId() && request.resource.data.courseId is string;
-      allow update, delete: if isPlatformAdmin();
-    }
     match /payments/{paymentId} {
       allow read: if isAuthenticated() && resource.data.userId == currentUserId();
       allow write: if false;
-    }
-    match /courseReviews/{reviewId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() &&
-        request.resource.data.userId == currentUserId() &&
-        request.resource.data.courseId is string &&
-        request.resource.data.rating >= 1 && request.resource.data.rating <= 5 &&
-        request.resource.data.comment is string && request.resource.data.comment.size() > 0;
-      allow update, delete: if isAuthenticated() && resource.data.userId == currentUserId();
     }
     match /uploaded_assets/{assetId} {
       allow read: if isPlatformAdmin() || (isAuthenticated() && resource.data.uploader == currentUserId());
@@ -734,15 +597,6 @@ service cloud.firestore {
       allow create: if isAuthenticated() && request.resource.data.createdBy == currentUserId() && isMentoryMember(request.resource.data.mentorshipId) && request.resource.data.title is string && request.resource.data.title.size() <= 160;
       allow update: if isMentoryMember(resource.data.mentorshipId) && request.resource.data.mentorshipId == resource.data.mentorshipId && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.status in ['not_started','in_progress','completed'];
       allow delete: if false;
-    }
-    match /{collectionName}/{document=**} {
-      allow read, write: if isPlatformAdmin() ||
-        (isAuthenticated() && collectionName in [
-          'activities', 'activityLogs', 'assignments',
-          'enrollments', 'hanna_queue', 'lessonHistory',
-          'messages', 'parentStudentLinks',
-          'studentEnrollments', 'zoomLessons'
-        ]);
     }
   }
 }
