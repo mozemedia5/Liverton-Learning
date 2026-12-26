@@ -91,19 +91,29 @@ interface LivStatCardProps {
   value: React.ReactNode;
   color?: LivStatColor;
   hint?: string;
+  size?: 'md' | 'lg';
+  onClick?: () => void;
 }
 
-export function LivStatCard({ icon, label, value, color = 'emerald', hint }: LivStatCardProps) {
+export function LivStatCard({ icon, label, value, color = 'emerald', hint, size = 'md', onClick }: LivStatCardProps) {
+  const isLarge = size === 'lg';
+  const clickable = !!onClick;
   return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="flex items-center gap-3">
-          <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${statColorMap[color]}`}>
+    <Card
+      onClick={onClick}
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
+      className={clickable ? 'cursor-pointer transition-all hover:border-emerald-500/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50' : undefined}
+    >
+      <CardContent className={isLarge ? 'p-6' : 'p-4'}>
+        <div className={isLarge ? 'flex items-center gap-4' : 'flex items-center gap-3'}>
+          <div className={`${isLarge ? 'w-12 h-12 rounded-xl' : 'w-10 h-10 rounded-lg'} flex items-center justify-center flex-shrink-0 ${statColorMap[color]}`}>
             {icon}
           </div>
           <div className="min-w-0">
-            <p className="text-sm text-gray-600 dark:text-gray-400 truncate">{label}</p>
-            <p className="text-xl font-bold truncate">{value}</p>
+            <p className={`${isLarge ? 'text-base' : 'text-sm'} text-gray-600 dark:text-gray-400 truncate`}>{label}</p>
+            <p className={`${isLarge ? 'text-3xl' : 'text-xl'} font-bold truncate`}>{value}</p>
             {hint && <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">{hint}</p>}
           </div>
         </div>

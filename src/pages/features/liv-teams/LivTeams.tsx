@@ -9,12 +9,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import {
   Users, Plus, Search, Compass, Bookmark, Store, Landmark,
   Settings as SettingsIcon, Globe, Languages, Mail, ArrowRight,
-  Loader2, Pencil, Trash2, Download, Star, Heart, LayoutGrid, Sparkles
+  Loader2, Pencil, Trash2, Download, Star, Heart, LayoutGrid, Sparkles, MoreHorizontal, Check
 } from 'lucide-react';
 import { enhanceTextWithHanna } from '@/lib/hannaGemini';
 import {
@@ -40,8 +41,6 @@ import {
 import { formatUGX } from './livTeamsUtils';
 import TeamCreationWizard from './TeamCreationWizard';
 import { CloudinaryImage } from '@/components/CloudinaryImage';
-import BannerCarousel from '@/components/BannerCarousel';
-import LivTeamsPromotionRail from '@/components/LivTeamsPromotionRail';
 import { uploadToCloudinary } from '@/services/cloudinaryService';
 import { submitLivTeamPromotion } from '@/services/livTeamsPromotionService';
 import { SEO } from '@/components/SEO';
@@ -186,7 +185,8 @@ export default function LivTeams() {
   }, [loadData]);
 
   useEffect(() => {
-    if (searchParams.get('tab') === 'invitations') setActiveTab('invitations');
+    const tab = searchParams.get('tab');
+    if (tab && ['home', 'featured', 'my-teams', 'discover', 'invitations', 'saved', 'marketplace', 'funding', 'settings'].includes(tab)) setActiveTab(tab);
   }, [searchParams]);
 
   /* ------------------------------ Actions ------------------------------ */
@@ -310,6 +310,18 @@ export default function LivTeams() {
     if (!currentUser) return [];
     return teams.filter(t => t.visibility === 'public' && (t.status || 'active') === 'active' && !t.members.some(m => m.userId === currentUser.uid));
   }, [teams, currentUser]);
+
+  const featuredTeams = useMemo(() => {
+    const pool = [...myTeams, ...discoverTeams];
+    const seen = new Set<string>();
+    return pool
+      .filter(t => {
+        if (seen.has(t.id)) return false;
+        seen.add(t.id);
+        return true;
+      })
+      .sort((a, b) => b.members.length - a.members.length);
+  }, [myTeams, discoverTeams]);
 
   const savedTeams = useMemo(() => {
     if (!currentUser) return [];
@@ -460,71 +472,76 @@ export default function LivTeams() {
     <div className="liv-livteams-page space-y-6">
       <SEO title="Liv Teams" description="Collaborative workspaces for revision groups, clubs, projects, savings and innovation on Liverton Learning." noIndex />
 
-      {/* Page header */}
-          <Card className="liv-livteams-header">
-            <CardContent className="p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-emerald-500 flex items-center justify-center text-white shadow-glow flex-shrink-0">
-              <Users className="w-6 h-6" />
-            </div>
-            <div className="space-y-0.5">
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Liv Teams</h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Collaborative workspaces for revision groups, clubs, projects, savings and innovation.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {myTeams.length > 0 && (
-              <Button
-                variant="outline"
-                className="rounded-xl border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
-                onClick={() => setPromotionDialogOpen(true)}
-              >
-                <Sparkles className="w-4 h-4 mr-2" /> Promote your team
-              </Button>
-            )}
-            {myTeams.length === 0 && (
-              <Button
-                className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl shadow-md flex-shrink-0"
-                onClick={() => setCreateDialogOpen(true)}
-              >
-                <Plus className="w-4 h-4 mr-2" /> Create Team
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Platform Banners for Liv Teams */}
-      <BannerCarousel pageScope="liv_teams" />
-      <LivTeamsPromotionRail />
-
-      {/* Sleek Tab Navigation Bar with Dropdown View Selector */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="w-full sm:w-64">
-          <Select value={activeTab} onValueChange={setActiveTab}>
-            <SelectTrigger className="w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-emerald-500/20 font-semibold rounded-xl text-xs h-10">
-              <SelectValue placeholder="Select section..." />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-emerald-500/20">
-              <SelectItem value="home"><span className="inline-flex items-center gap-2"><LayoutGrid className="w-3.5 h-3.5" /> Home Overview</span></SelectItem>
-              <SelectItem value="my-teams"><span className="inline-flex items-center gap-2"><Users className="w-3.5 h-3.5" /> My Teams ({myTeams.length})</span></SelectItem>
-              <SelectItem value="discover"><span className="inline-flex items-center gap-2"><Compass className="w-3.5 h-3.5" /> Discover Teams</span></SelectItem>
-              <SelectItem value="invitations"><span className="inline-flex items-center gap-2"><Mail className="w-3.5 h-3.5" /> Invitations ({invitations.length})</span></SelectItem>
-              <SelectItem value="saved"><span className="inline-flex items-center gap-2"><Bookmark className="w-3.5 h-3.5" /> Saved Teams ({savedTeams.length})</span></SelectItem>
-              <SelectItem value="marketplace"><span className="inline-flex items-center gap-2"><Store className="w-3.5 h-3.5" /> Marketplace</span></SelectItem>
-              <SelectItem value="funding"><span className="inline-flex items-center gap-2"><Landmark className="w-3.5 h-3.5" /> Funding Campaigns</span></SelectItem>
-              <SelectItem value="settings"><span className="inline-flex items-center gap-2"><SettingsIcon className="w-3.5 h-3.5" /> Settings</span></SelectItem>
-            </SelectContent>
-          </Select>
+      {/* Page header — plain title, navigation in the upper-right ellipsis menu */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Liv Teams</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Collaborative workspaces for revision groups, clubs, projects, savings and innovation.
+          </p>
         </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Liv Teams navigation" className="rounded-full flex-shrink-0">
+              <MoreHorizontal className="w-5 h-5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="rounded-xl">
+            <DropdownMenuItem onSelect={() => setActiveTab('home')}>
+              <LayoutGrid className="w-4 h-4 mr-2" /> Team Dashboard
+              {activeTab === 'home' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setActiveTab('featured')}>
+              <Star className="w-4 h-4 mr-2" /> Featured Teams
+              {activeTab === 'featured' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setActiveTab('my-teams')}>
+              <Users className="w-4 h-4 mr-2" /> My Teams ({myTeams.length})
+              {activeTab === 'my-teams' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setActiveTab('discover')}>
+              <Compass className="w-4 h-4 mr-2" /> Discover Teams
+              {activeTab === 'discover' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setActiveTab('invitations')}>
+              <Mail className="w-4 h-4 mr-2" /> Invitations ({invitations.length})
+              {activeTab === 'invitations' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setActiveTab('saved')}>
+              <Bookmark className="w-4 h-4 mr-2" /> Saved Teams ({savedTeams.length})
+              {activeTab === 'saved' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setActiveTab('marketplace')}>
+              <Store className="w-4 h-4 mr-2" /> Marketplace
+              {activeTab === 'marketplace' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setActiveTab('funding')}>
+              <Landmark className="w-4 h-4 mr-2" /> Funding Campaigns
+              {activeTab === 'funding' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setActiveTab('settings')}>
+              <SettingsIcon className="w-4 h-4 mr-2" /> Settings
+              {activeTab === 'settings' && <Check className="w-4 h-4 ml-auto text-emerald-500" />}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {myTeams.length > 0 ? (
+              <DropdownMenuItem onSelect={() => setPromotionDialogOpen(true)}>
+                <Sparkles className="w-4 h-4 mr-2" /> Promote your team
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onSelect={() => setCreateDialogOpen(true)}>
+                <Plus className="w-4 h-4 mr-2" /> Create Team
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="hidden" aria-label="Liv Teams sections">
           {[
-            { value: 'home', label: 'Home', icon: <LayoutGrid className="w-4 h-4" /> },
+            { value: 'home', label: 'Team Dashboard', icon: <LayoutGrid className="w-4 h-4" /> },
+            { value: 'featured', label: 'Featured Teams', icon: <Star className="w-4 h-4" /> },
             { value: 'discover', label: 'Discover', icon: <Compass className="w-4 h-4" /> },
             { value: 'my-teams', label: 'My Teams', icon: <Users className="w-4 h-4" /> },
             { value: 'invitations', label: 'Invitations', icon: <Mail className="w-4 h-4" />, count: invitations.length },
@@ -550,11 +567,11 @@ export default function LivTeams() {
 
         {/* ============================ HOME ============================ */}
         <TabsContent value="home" className="space-y-6 outline-none">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <LivStatCard icon={<Users className="w-5 h-5" />} label="My Teams" value={myTeams.length} color="emerald" />
-            <LivStatCard icon={<Mail className="w-5 h-5" />} label="Pending Invites" value={invitations.length} color="blue" />
-            <LivStatCard icon={<Bookmark className="w-5 h-5" />} label="Saved Teams" value={savedTeams.length} color="amber" />
-            <LivStatCard icon={<Store className="w-5 h-5" />} label="Marketplace Items" value={marketplaceItems.length} color="purple" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <LivStatCard icon={<Users className="w-6 h-6" />} label="My Teams" value={myTeams.length} color="emerald" size="lg" onClick={() => setActiveTab('my-teams')} />
+            <LivStatCard icon={<Mail className="w-6 h-6" />} label="Pending Invites" value={invitations.length} color="blue" size="lg" onClick={() => setActiveTab('invitations')} />
+            <LivStatCard icon={<Bookmark className="w-6 h-6" />} label="Saved Teams" value={savedTeams.length} color="amber" size="lg" onClick={() => setActiveTab('saved')} />
+            <LivStatCard icon={<Store className="w-6 h-6" />} label="Marketplace Items" value={marketplaceItems.length} color="purple" size="lg" onClick={() => setActiveTab('marketplace')} />
           </div>
 
           {/* MY TEAMS DISPLAYED FIRST WHEN USER HAS TEAMS */}
@@ -572,7 +589,7 @@ export default function LivTeams() {
           )}
 
           {/* QUICK ACTION CARDS (CREATE TEAM POSITIONED CLEANLY BELOW EXISTING TEAMS) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <Card className="cursor-pointer group hover:border-emerald-500/30 transition-all" onClick={() => setCreateDialogOpen(true)}>
               <CardContent className="p-5 flex items-center gap-4">
                 <div className="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform">
@@ -606,6 +623,17 @@ export default function LivTeams() {
                 </div>
               </CardContent>
             </Card>
+            <Card className="cursor-pointer group" onClick={() => setActiveTab('featured')}>
+              <CardContent className="p-5 flex items-center gap-4">
+                <div className="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center text-amber-600 dark:text-amber-400 group-hover:scale-105 transition-transform">
+                  <Star className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="font-semibold">Featured Teams</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">See the largest active learning communities</p>
+                </div>
+              </CardContent>
+            </Card>
           </div>
 
           <div className="space-y-4">
@@ -632,6 +660,32 @@ export default function LivTeams() {
               </div>
             )}
           </div>
+        </TabsContent>
+
+        {/* ============================ FEATURED TEAMS ============================ */}
+        <TabsContent value="featured" className="space-y-6 outline-none">
+          <LivSectionHeader title="Featured Teams" subtitle="Active learning communities worth a look — the largest teams across Liverton Learning.">
+            <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setActiveTab('discover')}>
+              Discover more <ArrowRight className="w-3.5 h-3.5 ml-1" />
+            </Button>
+          </LivSectionHeader>
+          {loading ? (
+            <LivLoader message="Loading featured teams..." />
+          ) : featuredTeams.length === 0 ? (
+            <LivEmptyState
+              icon={<Star className="w-6 h-6" />}
+              title="No featured teams yet"
+              description="Public teams will appear here once they are created. Be the first to start one."
+            >
+              <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg" onClick={() => setCreateDialogOpen(true)}>
+                <Plus className="w-4 h-4 mr-1" /> Create Team
+              </Button>
+            </LivEmptyState>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {featuredTeams.slice(0, 9).map(team => renderTeamCard(team, myTeams.some(t => t.id === team.id) ? 'mine' : 'home'))}
+            </div>
+          )}
         </TabsContent>
 
         {/* ============================ DISCOVER ============================ */}
