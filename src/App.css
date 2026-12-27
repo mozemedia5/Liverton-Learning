@@ -1199,8 +1199,14 @@ body {
 
 .liv-tearn-page .liv-tearn-header,
 /* Liv Teams page: serif title + ellipsis menu words matched to the reference menu */
-.liv-livteams-page .liv-title-serif, .liv-livteams-page .liv-menu-serif, .liv-livteams-page .liv-menu-item { font-family: Georgia, 'Times New Roman', Times, serif; }
+/* Liv Teams pages: serif type matched to the reference menu + page transitions */
+.liv-livteams-page .liv-serif, .liv-livteams-page .liv-menu-item { font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif; }
 .liv-livteams-page .liv-menu-item svg { width: 24px; height: 24px; }
+@keyframes liv-page-in-forward { from { opacity: 0; transform: translateX(44px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes liv-page-in-back { from { opacity: 0; transform: translateX(-44px); } to { opacity: 1; transform: translateX(0); } }
+.liv-livteams-page .liv-page-forward { animation: liv-page-in-forward .32s cubic-bezier(.22,.9,.3,1) both; }
+.liv-livteams-page .liv-page-back { animation: liv-page-in-back .32s cubic-bezier(.22,.9,.3,1) both; }
+@media (prefers-reduced-motion: reduce) { .liv-livteams-page .liv-page-forward, .liv-livteams-page .liv-page-back { animation: none; } }
 .liv-livteams-page [data-slot='card'] { padding: 0; }
 .liv-livteams-page [data-slot='card-content'] { padding: 16px; }
 .liv-livteams-page .liv-livteams-header,

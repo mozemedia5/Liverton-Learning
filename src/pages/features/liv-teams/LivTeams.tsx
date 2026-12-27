@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -6,7 +6,6 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -15,7 +14,7 @@ import { toast } from 'sonner';
 import {
   Users, Plus, Search, Compass, Bookmark, Store, Landmark,
   Settings as SettingsIcon, Globe, Languages, Mail, ArrowRight,
-  Loader2, Pencil, Trash2, Download, Star, Heart, LayoutGrid, Sparkles, MoreVertical, Check
+  Loader2, Pencil, Trash2, Download, Star, Heart, Sparkles, MoreVertical, ArrowLeft
 } from 'lucide-react';
 import { enhanceTextWithHanna } from '@/lib/hannaGemini';
 import {
@@ -50,7 +49,27 @@ export default function LivTeams() {
   const [searchParams] = useSearchParams();
   const { currentUser, userData, userRole } = useAuth();
 
-  const [activeTab, setActiveTab] = useState('home');
+  type LivTeamsPage = 'home' | 'featured' | 'my-teams' | 'discover' | 'invitations' | 'saved' | 'marketplace' | 'funding' | 'settings';
+  const [currentPage, setCurrentPage] = useState<LivTeamsPage>('home');
+  const [pageDirection, setPageDirection] = useState<'forward' | 'back'>('forward');
+  const [pageKey, setPageKey] = useState(0);
+  const pageStackRef = useRef<LivTeamsPage[]>([]);
+  const goToPage = useCallback((page: LivTeamsPage) => {
+    setCurrentPage(prev => {
+      if (prev === page) return prev;
+      pageStackRef.current = [...pageStackRef.current.slice(-19), prev];
+      return page;
+    });
+    setPageDirection('forward');
+    setPageKey(k => k + 1);
+  }, []);
+  const goBack = useCallback(() => {
+    const prev = pageStackRef.current.pop();
+    if (prev) setCurrentPage(prev);
+    else setCurrentPage('home');
+    setPageDirection('back');
+    setPageKey(k => k + 1);
+  }, []);
   const [teams, setTeams] = useState<Team[]>([]);
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [marketplaceItems, setMarketplaceItems] = useState<MarketplaceItem[]>([]);
@@ -130,8 +149,13 @@ export default function LivTeams() {
   }, [loadData]);
 
   useEffect(() => {
-    const tab = searchParams.get('tab');
-    if (tab && ['home', 'featured', 'my-teams', 'discover', 'invitations', 'saved', 'marketplace', 'funding', 'settings'].includes(tab)) setActiveTab(tab);
+    const tab = searchParams.get('tab') as LivTeamsPage | null;
+    if (tab && ['home', 'featured', 'my-teams', 'discover', 'invitations', 'saved', 'marketplace', 'funding', 'settings'].includes(tab)) {
+      setCurrentPage(tab);
+      pageStackRef.current = [];
+      setPageDirection('forward');
+      setPageKey(k => k + 1);
+    }
   }, [searchParams]);
 
   /* ------------------------------ Actions ------------------------------ */
@@ -432,115 +456,100 @@ export default function LivTeams() {
     );
   };
 
+  const pageTitles: Record<LivTeamsPage, string> = {
+    home: 'Liv Teams',
+    featured: 'Featured Teams',
+    'my-teams': 'My Teams',
+    discover: 'Discover Teams',
+    invitations: 'Invitations',
+    saved: 'Saved Teams',
+    marketplace: 'Marketplace',
+    funding: 'Funding Campaigns',
+    settings: 'Settings',
+  };
+
   /* ------------------------------ Render ------------------------------ */
 
   return (
     <div className="liv-livteams-page space-y-6">
-      <SEO title="Liv Teams" description="Collaborative workspaces for revision groups, clubs, projects, savings and innovation on Liverton Learning." noIndex />
+      <SEO title="Liv Teams" description="Liv Teams on Liverton Learning." noIndex />
 
-      {/* Page header — plain title only, navigation in the upper-right ellipsis menu */}
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="liv-title-serif min-w-0 text-[28px] leading-tight font-semibold text-slate-900 dark:text-white">Liv Teams</h1>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Liv Teams navigation" className="h-11 w-11 rounded-full flex-shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800">
-              <MoreVertical className="w-7 h-7" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="liv-menu-serif w-72 rounded-3xl p-2 shadow-xl">
-            <DropdownMenuItem onSelect={() => setActiveTab('home')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
-              <LayoutGrid className="w-6 h-6 mr-3 shrink-0" /> Team Dashboard
-              {activeTab === 'home' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('featured')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
-              <Star className="w-6 h-6 mr-3 shrink-0" /> Featured Teams
-              {activeTab === 'featured' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('my-teams')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
-              <Users className="w-6 h-6 mr-3 shrink-0" /> My Teams
-              <CountBadge value={myTeams.length} />
-              {activeTab === 'my-teams' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('discover')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
-              <Compass className="w-6 h-6 mr-3 shrink-0" /> Discover Teams
-              {activeTab === 'discover' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('invitations')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
-              <Mail className="w-6 h-6 mr-3 shrink-0" /> Invitations
-              <CountBadge value={invitations.length} />
-              {activeTab === 'invitations' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('saved')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
-              <Bookmark className="w-6 h-6 mr-3 shrink-0" /> Saved Teams
-              <CountBadge value={savedTeams.length} />
-              {activeTab === 'saved' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('marketplace')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
-              <Store className="w-6 h-6 mr-3 shrink-0" /> Marketplace
-              {activeTab === 'marketplace' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('funding')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
-              <Landmark className="w-6 h-6 mr-3 shrink-0" /> Funding Campaigns
-              {activeTab === 'funding' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setActiveTab('settings')} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
-              <SettingsIcon className="w-6 h-6 mr-3 shrink-0" /> Settings
-              {activeTab === 'settings' && <Check className="w-5 h-5 ml-auto shrink-0 text-blue-600" />}
-            </DropdownMenuItem>
-            {myTeams.length === 0 && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setCreateDialogOpen(true)} className="liv-menu-item rounded-2xl px-4 py-3 text-[19px] leading-snug cursor-pointer">
-                  <Plus className="w-6 h-6 mr-3 shrink-0" /> Create Team
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="hidden" aria-label="Liv Teams sections">
-          {[
-            { value: 'home', label: 'Team Dashboard', icon: <LayoutGrid className="w-4 h-4" /> },
-            { value: 'featured', label: 'Featured Teams', icon: <Star className="w-4 h-4" /> },
-            { value: 'discover', label: 'Discover', icon: <Compass className="w-4 h-4" /> },
-            { value: 'my-teams', label: 'My Teams', icon: <Users className="w-4 h-4" /> },
-            { value: 'invitations', label: 'Invitations', icon: <Mail className="w-4 h-4" />, count: invitations.length },
-            { value: 'saved', label: 'Saved', icon: <Bookmark className="w-4 h-4" /> },
-            { value: 'marketplace', label: 'Marketplace', icon: <Store className="w-4 h-4" /> },
-            { value: 'funding', label: 'Funding', icon: <Landmark className="w-4 h-4" /> },
-            { value: 'settings', label: 'Settings', icon: <SettingsIcon className="w-4 h-4" /> },
-          ].map(tab => (
-            <TabsTrigger
-              key={tab.value}
-              value={tab.value}
-              className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 border border-transparent data-[state=active]:bg-emerald-500 data-[state=active]:text-white data-[state=active]:shadow-md"
-            >
-              {tab.icon} {tab.label}
-              {!!tab.count && tab.count > 0 && (
-                <span className="ml-1 min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
-                  {tab.count}
-                </span>
+      {/* Header: home shows the plain Liv Teams title + ellipsis; sub-pages show back + their own title */}
+      {currentPage === 'home' ? (
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="liv-serif min-w-0 text-[32px] leading-tight font-semibold text-slate-900 dark:text-white">Liv Teams</h1>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Liv Teams navigation" className="h-12 w-12 rounded-full flex-shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <MoreVertical className="w-8 h-8" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="liv-serif w-[300px] rounded-[24px] p-2 shadow-2xl">
+              <DropdownMenuItem onSelect={() => goToPage('featured')} className="liv-menu-item rounded-2xl px-4 py-3 text-[21px] leading-snug cursor-pointer">
+                <Star className="w-6 h-6 mr-3 shrink-0" /> Featured Teams
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => goToPage('my-teams')} className="liv-menu-item rounded-2xl px-4 py-3 text-[21px] leading-snug cursor-pointer">
+                <Users className="w-6 h-6 mr-3 shrink-0" /> My Teams <CountBadge value={myTeams.length} />
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => goToPage('discover')} className="liv-menu-item rounded-2xl px-4 py-3 text-[21px] leading-snug cursor-pointer">
+                <Compass className="w-6 h-6 mr-3 shrink-0" /> Discover Teams
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => goToPage('invitations')} className="liv-menu-item rounded-2xl px-4 py-3 text-[21px] leading-snug cursor-pointer">
+                <Mail className="w-6 h-6 mr-3 shrink-0" /> Invitations <CountBadge value={invitations.length} />
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => goToPage('saved')} className="liv-menu-item rounded-2xl px-4 py-3 text-[21px] leading-snug cursor-pointer">
+                <Bookmark className="w-6 h-6 mr-3 shrink-0" /> Saved Teams <CountBadge value={savedTeams.length} />
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => goToPage('marketplace')} className="liv-menu-item rounded-2xl px-4 py-3 text-[21px] leading-snug cursor-pointer">
+                <Store className="w-6 h-6 mr-3 shrink-0" /> Marketplace
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => goToPage('funding')} className="liv-menu-item rounded-2xl px-4 py-3 text-[21px] leading-snug cursor-pointer">
+                <Landmark className="w-6 h-6 mr-3 shrink-0" /> Funding Campaigns
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => goToPage('settings')} className="liv-menu-item rounded-2xl px-4 py-3 text-[21px] leading-snug cursor-pointer">
+                <SettingsIcon className="w-6 h-6 mr-3 shrink-0" /> Settings
+              </DropdownMenuItem>
+              {myTeams.length === 0 && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setCreateDialogOpen(true)} className="liv-menu-item rounded-2xl px-4 py-3 text-[21px] leading-snug cursor-pointer">
+                    <Plus className="w-6 h-6 mr-3 shrink-0" /> Create Team
+                  </DropdownMenuItem>
+                </>
               )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      ) : (
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="Back to Liv Teams"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white dark:bg-slate-900 shadow-md ring-1 ring-slate-200/70 dark:ring-white/10 transition-transform active:scale-95"
+          >
+            <ArrowLeft className="w-6 h-6 text-slate-800 dark:text-slate-100" />
+          </button>
+          <h1 className="liv-serif min-w-0 text-[28px] leading-tight font-semibold text-slate-900 dark:text-white">{pageTitles[currentPage]}</h1>
+        </div>
+      )}
+
 
         {/* ============================ HOME ============================ */}
-        <TabsContent value="home" className="space-y-6 outline-none">
+        {currentPage === 'home' && (
+        <section key={pageKey} className={pageDirection === 'forward' ? 'liv-page-forward space-y-6' : 'liv-page-back space-y-6'}>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <LivStatCard icon={<Users className="w-5 h-5" />} label="My Teams" value={myTeams.length} color="emerald" onClick={() => setActiveTab('my-teams')} />
-            <LivStatCard icon={<Mail className="w-5 h-5" />} label="Pending Invites" value={invitations.length} color="blue" onClick={() => setActiveTab('invitations')} />
-            <LivStatCard icon={<Bookmark className="w-5 h-5" />} label="Saved Teams" value={savedTeams.length} color="amber" onClick={() => setActiveTab('saved')} />
-            <LivStatCard icon={<Store className="w-5 h-5" />} label="Marketplace Items" value={marketplaceItems.length} color="purple" onClick={() => setActiveTab('marketplace')} />
+            <LivStatCard icon={<Users className="w-5 h-5" />} label="My Teams" value={myTeams.length} color="emerald" onClick={() => goToPage('my-teams')} />
+            <LivStatCard icon={<Mail className="w-5 h-5" />} label="Pending Invites" value={invitations.length} color="blue" onClick={() => goToPage('invitations')} />
+            <LivStatCard icon={<Bookmark className="w-5 h-5" />} label="Saved Teams" value={savedTeams.length} color="amber" onClick={() => goToPage('saved')} />
+            <LivStatCard icon={<Store className="w-5 h-5" />} label="Marketplace Items" value={marketplaceItems.length} color="purple" onClick={() => goToPage('marketplace')} />
           </div>
 
           {/* MY TEAMS DISPLAYED FIRST WHEN USER HAS TEAMS */}
           {myTeams.length > 0 && (
             <div className="space-y-4">
               <LivSectionHeader title="Your Workspaces" subtitle="Teams you belong to. Click to open your workspace.">
-                <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setActiveTab('my-teams')}>
+                <Button variant="outline" size="sm" className="rounded-lg" onClick={() => goToPage('my-teams')}>
                   View all <CountBadge value={myTeams.length} /> <ArrowRight className="w-3.5 h-3.5 ml-1" />
                 </Button>
               </LivSectionHeader>
@@ -563,7 +572,7 @@ export default function LivTeams() {
                 </div>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer group" onClick={() => setActiveTab('discover')}>
+            <Card className="cursor-pointer group" onClick={() => goToPage('discover')}>
               <CardContent className="p-5 flex items-center gap-4">
                 <div className="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:scale-105 transition-transform">
                   <Compass className="w-5 h-5" />
@@ -574,7 +583,7 @@ export default function LivTeams() {
                 </div>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer group" onClick={() => setActiveTab('marketplace')}>
+            <Card className="cursor-pointer group" onClick={() => goToPage('marketplace')}>
               <CardContent className="p-5 flex items-center gap-4">
                 <div className="w-11 h-11 rounded-xl bg-purple-100 dark:bg-purple-900/40 flex items-center justify-center text-purple-600 dark:text-purple-400 group-hover:scale-105 transition-transform">
                   <Store className="w-5 h-5" />
@@ -585,7 +594,7 @@ export default function LivTeams() {
                 </div>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer group" onClick={() => setActiveTab('featured')}>
+            <Card className="cursor-pointer group" onClick={() => goToPage('featured')}>
               <CardContent className="p-5 flex items-center gap-4">
                 <div className="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center text-amber-600 dark:text-amber-400 group-hover:scale-105 transition-transform">
                   <Star className="w-5 h-5" />
@@ -600,7 +609,7 @@ export default function LivTeams() {
 
           <div className="space-y-4">
             <LivSectionHeader title="New Public Teams" subtitle="Recently created communities you can join.">
-              <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setActiveTab('discover')}>
+              <Button variant="outline" size="sm" className="rounded-lg" onClick={() => goToPage('discover')}>
                 View all <ArrowRight className="w-3.5 h-3.5 ml-1" />
               </Button>
             </LivSectionHeader>
@@ -622,12 +631,14 @@ export default function LivTeams() {
               </div>
             )}
           </div>
-        </TabsContent>
+        </section>
+        )}
 
         {/* ============================ FEATURED TEAMS ============================ */}
-        <TabsContent value="featured" className="space-y-6 outline-none">
+        {currentPage === 'featured' && (
+        <section key={pageKey} className={pageDirection === 'forward' ? 'liv-page-forward space-y-6' : 'liv-page-back space-y-6'}>
           <LivSectionHeader title="Featured Teams" subtitle="Active learning communities worth a look — the largest teams across Liverton Learning.">
-            <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setActiveTab('discover')}>
+            <Button variant="outline" size="sm" className="rounded-lg" onClick={() => goToPage('discover')}>
               Discover more <ArrowRight className="w-3.5 h-3.5 ml-1" />
             </Button>
           </LivSectionHeader>
@@ -648,10 +659,12 @@ export default function LivTeams() {
               {featuredTeams.slice(0, 9).map(team => renderTeamCard(team, myTeams.some(t => t.id === team.id) ? 'mine' : 'home'))}
             </div>
           )}
-        </TabsContent>
+        </section>
+        )}
 
         {/* ============================ DISCOVER ============================ */}
-        <TabsContent value="discover" className="space-y-6 outline-none">
+        {currentPage === 'discover' && (
+        <section key={pageKey} className={pageDirection === 'forward' ? 'liv-page-forward space-y-6' : 'liv-page-back space-y-6'}>
           <LivSectionHeader title="Discover Teams" subtitle="Find public learning teams by name, category or tag.">
             <div className="relative w-full md:w-80">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -696,10 +709,12 @@ export default function LivTeams() {
               {filteredDiscover.map(team => renderTeamCard(team, 'discover'))}
             </div>
           )}
-        </TabsContent>
+        </section>
+        )}
 
         {/* ============================ MY TEAMS ============================ */}
-        <TabsContent value="my-teams" className="space-y-6 outline-none">
+        {currentPage === 'my-teams' && (
+        <section key={pageKey} className={pageDirection === 'forward' ? 'liv-page-forward space-y-6' : 'liv-page-back space-y-6'}>
           <LivSectionHeader title="My Teams" subtitle="Workspaces you own or participate in." />
           {loading ? (
             <LivLoader message="Loading your teams..." />
@@ -710,7 +725,7 @@ export default function LivTeams() {
               description="Discover public teams or create your own workspace."
             >
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setActiveTab('discover')}>Discover Teams</Button>
+                <Button size="sm" variant="outline" className="rounded-lg" onClick={() => goToPage('discover')}>Discover Teams</Button>
                 <Button size="sm" className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg" onClick={() => setCreateDialogOpen(true)}>
                   <Plus className="w-4 h-4 mr-1" /> Create Team
                 </Button>
@@ -721,10 +736,12 @@ export default function LivTeams() {
               {myTeams.map(team => renderTeamCard(team, 'mine'))}
             </div>
           )}
-        </TabsContent>
+        </section>
+        )}
 
         {/* ============================ INVITATIONS ============================ */}
-        <TabsContent value="invitations" className="space-y-6 outline-none">
+        {currentPage === 'invitations' && (
+        <section key={pageKey} className={pageDirection === 'forward' ? 'liv-page-forward space-y-6' : 'liv-page-back space-y-6'}>
           <LivSectionHeader title="Invitations" subtitle="Accept an invitation to join a team workspace instantly." />
           {loading ? (
             <LivLoader message="Loading invitations..." />
@@ -759,10 +776,12 @@ export default function LivTeams() {
               ))}
             </div>
           )}
-        </TabsContent>
+        </section>
+        )}
 
         {/* ============================ SAVED ============================ */}
-        <TabsContent value="saved" className="space-y-6 outline-none">
+        {currentPage === 'saved' && (
+        <section key={pageKey} className={pageDirection === 'forward' ? 'liv-page-forward space-y-6' : 'liv-page-back space-y-6'}>
           <LivSectionHeader title="Saved Teams" subtitle="Bookmarked teams you want to revisit." />
           {loading ? (
             <LivLoader message="Loading saved teams..." />
@@ -772,17 +791,19 @@ export default function LivTeams() {
               title="No saved teams"
               description="Tap the bookmark icon on any public team in Discover to save it here."
             >
-              <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setActiveTab('discover')}>Discover Teams</Button>
+              <Button size="sm" variant="outline" className="rounded-lg" onClick={() => goToPage('discover')}>Discover Teams</Button>
             </LivEmptyState>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {savedTeams.map(team => renderTeamCard(team, 'saved'))}
             </div>
           )}
-        </TabsContent>
+        </section>
+        )}
 
         {/* ============================ MARKETPLACE ============================ */}
-        <TabsContent value="marketplace" className="space-y-6 outline-none">
+        {currentPage === 'marketplace' && (
+        <section key={pageKey} className={pageDirection === 'forward' ? 'liv-page-forward space-y-6' : 'liv-page-back space-y-6'}>
           <LivSectionHeader title="Marketplace" subtitle="Innovations, notes, research and software published by learning teams." />
           {loading ? (
             <LivLoader message="Loading marketplace..." />
@@ -850,10 +871,12 @@ export default function LivTeams() {
               })}
             </div>
           )}
-        </TabsContent>
+        </section>
+        )}
 
         {/* ============================ FUNDING ============================ */}
-        <TabsContent value="funding" className="space-y-6 outline-none">
+        {currentPage === 'funding' && (
+        <section key={pageKey} className={pageDirection === 'forward' ? 'liv-page-forward space-y-6' : 'liv-page-back space-y-6'}>
           <LivSectionHeader title="Funding Campaigns" subtitle="Open crowdfunding and sponsorship requests from your teams." />
           {loading ? (
             <LivLoader message="Loading funding campaigns..." />
@@ -909,10 +932,12 @@ export default function LivTeams() {
               })}
             </div>
           )}
-        </TabsContent>
+        </section>
+        )}
 
         {/* ============================ SETTINGS ============================ */}
-        <TabsContent value="settings" className="space-y-6 outline-none">
+        {currentPage === 'settings' && (
+        <section key={pageKey} className={pageDirection === 'forward' ? 'liv-page-forward space-y-6' : 'liv-page-back space-y-6'}>
           <LivSectionHeader title="Liv Teams Settings" subtitle="Manage the teams you own and review your collaboration profile." />
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -989,8 +1014,8 @@ export default function LivTeams() {
               </Card>
             </div>
           </div>
-        </TabsContent>
-      </Tabs>
+        </section>
+        )}
 
       {/* ============================ TEAM CREATION WIZARD ============================ */}
       <TeamCreationWizard
