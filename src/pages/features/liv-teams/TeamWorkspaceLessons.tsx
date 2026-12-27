@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { BookOpen, CalendarDays, GraduationCap, Loader2, Play, Radio, Users } from 'lucide-react';
 import { db } from '@/lib/firebase';
+import { useAuth } from '@/contexts/AuthContext';
 import { getAllLessons, type ZoomLesson } from '@/lib/zoomService';
 import { formatLessonTime, isLiveLesson, lessonCurrency, lessonPrice, useNow } from '@/components/lessons/lessonUi';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ interface TeamWorkspaceLessonsProps {
 
 export default function TeamWorkspaceLessons({ teamId, teamName, isOwnerOrAdmin }: TeamWorkspaceLessonsProps) {
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
   const now = useNow(30000);
   const [loading, setLoading] = useState(true);
   const [purchased, setPurchased] = useState<ZoomLesson[]>([]);
@@ -27,8 +29,22 @@ export default function TeamWorkspaceLessons({ teamId, teamName, isOwnerOrAdmin 
     (async () => {
       try {
         const enrollmentsRef = collection(db, 'studentEnrollments');
+        const uid = currentUser?.uid || '';
         const [enrollmentSnap, allLessons] = await Promise.all([
-          getDocs(query(enrollmentsRef, where('teamId', '==', teamId))).catch(() => null),
+          // Rules allow a member to read their own enrollment (studentId == uid).
+          // Querying every member's enrollment by teamId alone would be denied,
+          // so scope to this member's team enrollments, plus the buyer's records.
+          uid
+            ? Promise.all([
+                getDocs(query(enrollmentsRef, where('studentId', '==', uid), where('teamId', '==', teamId))).catch(() => null),
+                getDocs(query(enrollmentsRef, where('buyerId', '==', uid), where('teamId', '==', teamId))).catch(() => null),
+              ]).then(([mine, bought]) => {
+                const merged = new Map<string, (typeof mine extends null ? never : NonNullable<typeof mine>['docs'][number])>();
+                mine?.docs.forEach((d) => merged.set(d.id, d));
+                bought?.docs.forEach((d) => merged.set(d.id, d));
+                return { docs: [...merged.values()] } as typeof mine;
+              })
+            : Promise.resolve(null),
           getAllLessons().catch(() => [] as ZoomLesson[]),
         ]);
         if (!active) return;
@@ -45,7 +61,7 @@ export default function TeamWorkspaceLessons({ teamId, teamName, isOwnerOrAdmin 
       }
     })();
     return () => { active = false; };
-  }, [teamId]);
+  }, [teamId, currentUser?.uid]);
 
   const sortedPurchased = useMemo(() => [...purchased].sort((a, b) => {
     const aLive = isLiveLesson(a, now) ? 0 : 1;

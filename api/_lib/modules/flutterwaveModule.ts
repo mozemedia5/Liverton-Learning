@@ -326,6 +326,30 @@ export async function handleFlutterwaveVerify(req: VercelRequest, res: VercelRes
             }, { merge: true });
           }
           transactionWriter.update(lessonReference, { enrolledCount: Number(lesson.enrolledCount || 0) + newlyEnrolled, updatedAt: new Date() });
+          // For live lessons, create the Liv Teams meeting room members join
+          // from the team Lessons tab / lesson page. Video lessons stream directly.
+          if (lesson.kind !== 'video') {
+            const meetingRef = db.collection('teams').doc(teamId).collection('meetings').doc(`lesson_${lessonId}`);
+            const meetingSnapshot = await transactionWriter.get(meetingRef);
+            if (!meetingSnapshot.exists) {
+              const scheduledAt = typeof lesson.scheduledDate === 'string' && lesson.scheduledDate ? lesson.scheduledDate : new Date().toISOString();
+              transactionWriter.set(meetingRef, {
+                id: `lesson_${lessonId}`,
+                teamId,
+                title: String(lesson.title || 'Lesson'),
+                agenda: `Mentory live lesson: ${String(lesson.title || 'Lesson')}`,
+                scheduledAt,
+                duration: Number(lesson.duration || 60) || 60,
+                type: 'meeting',
+                joinUrl: typeof lesson.meetingUrl === 'string' && lesson.meetingUrl ? lesson.meetingUrl : '',
+                notes: `Team purchase of Mentory lesson ${lessonId}. Buyer: ${identity.uid}.`,
+                attendance: [],
+                lessonId,
+                paymentId: txRef,
+                createdAt: new Date(),
+              });
+            }
+          }
           transactionWriter.set(paymentReference, {
             status: 'completed',
             provider: 'flutterwave',

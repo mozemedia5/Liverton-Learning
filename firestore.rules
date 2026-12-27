@@ -598,5 +598,31 @@ service cloud.firestore {
       allow update: if isMentoryMember(resource.data.mentorshipId) && request.resource.data.mentorshipId == resource.data.mentorshipId && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.status in ['not_started','in_progress','completed'];
       allow delete: if false;
     }
+    // Mentory / Zoom lessons and enrollments. Lessons are readable by signed-in
+    // learners so the dashboard, lesson pages and team Lessons tabs can list
+    // them; only the owning teacher (or a platform admin) may create/update.
+    // Enrollments are readable by the enrolled learner, the lesson teacher,
+    // the buyer of a team purchase, and fellow members of the purchasing team
+    // (so every member can see team-purchased lessons in Liv Teams).
+    match /zoomLessons/{lessonId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.teacherId == currentUserId();
+      allow update: if isAuthenticated() && resource.data.teacherId == currentUserId();
+      allow delete: if false;
+    }
+    match /studentEnrollments/{enrollmentId} {
+      allow read: if isAuthenticated() && (
+        resource.data.studentId == currentUserId() ||
+        resource.data.buyerId == currentUserId() ||
+        get(/databases/$(database)/documents/zoomLessons/$(resource.data.lessonId)).data.teacherId == currentUserId() ||
+        ('teamId' in resource.data && resource.data.teamId is string &&
+          currentUserId() in get(/databases/$(database)/documents/teams/$(resource.data.teamId)).data.get('memberIds', []))
+      );
+      allow create: if isAuthenticated() && request.resource.data.studentId == currentUserId();
+      allow update: if isAuthenticated() && resource.data.studentId == currentUserId() &&
+        request.resource.data.studentId == resource.data.studentId &&
+        request.resource.data.lessonId == resource.data.lessonId;
+      allow delete: if false;
+    }
   }
 }

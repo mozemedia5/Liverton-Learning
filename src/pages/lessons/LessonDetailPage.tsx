@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { getLesson, enrollInLesson, getStudentEnrolledLessons, type ZoomLesson } from '@/lib/zoomService';
 import { initializeLessonPayment, initializeTeamLessonPayment } from '@/services/paymentService';
 import { getTeamsForUser } from '@/services/livTeamsCoreService';
+import { getTeamMeetings, joinTeamMeeting } from '@/services/livTeamsChatService';
 import type { Team } from '@/types/livTeams';
 import { LessonDescription, formatCountdown, formatLessonTime, formatTeamRange, isLiveLesson, lessonCurrency, lessonEnd, lessonPrice, lessonStart, teamPriceForSize, useNow } from '@/components/lessons/lessonUi';
 
@@ -23,6 +24,8 @@ export default function LessonDetailPage() {
   const [buyableTeams, setBuyableTeams] = useState<Team[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState('');
   const [teamBusy, setTeamBusy] = useState(false);
+  const [myTeams, setMyTeams] = useState<Team[]>([]);
+  const [joinBusy, setJoinBusy] = useState(false);
   const now = useNow(1000);
 
   useEffect(() => {
@@ -48,6 +51,18 @@ export default function LessonDetailPage() {
     })();
     return () => { active = false; };
   }, [lessonId, currentUser?.uid]);
+
+  useEffect(() => {
+    if (!currentUser?.uid || !lesson) return;
+    let active = true;
+    (async () => {
+      try {
+        const teams = await getTeamsForUser(currentUser.uid);
+        if (active) setMyTeams(teams);
+      } catch { /* team join is best-effort */ }
+    })();
+    return () => { active = false; };
+  }, [currentUser?.uid, lesson]);
 
   const isOwn = !!currentUser?.uid && lesson?.teacherId === currentUser.uid;
 
@@ -126,7 +141,22 @@ export default function LessonDetailPage() {
   const handleJoin = () => {
     if (!lesson) return;
     if (lesson.meetingUrl) { window.open(lesson.meetingUrl, '_blank', 'noopener,noreferrer'); return; }
-    toast.info('The mentor will open the live room here at the start time.');
+    setJoinBusy(true);
+    void (async () => {
+      try {
+        for (const team of myTeams) {
+          const meetings = await getTeamMeetings(team.id).catch(() => []);
+          const match = meetings.find((m) => m.title === lesson.title || (m.agenda || '').includes(lesson.title));
+          if (match) {
+            if (currentUser?.uid) await joinTeamMeeting(team.id, match.id, currentUser.uid, currentUser.displayName || currentUser.email || 'Liverton learner').catch(() => undefined);
+            if (match.joinUrl && /^https?:\/\//i.test(match.joinUrl)) window.open(match.joinUrl, '_blank', 'noopener,noreferrer');
+            else navigate(`/features/liv-teams/meeting/${team.id}/${match.id}`);
+            return;
+          }
+        }
+        toast.info(live ? 'Your team live room will open here shortly. The mentor opens the room at the start time.' : 'You are enrolled. The live room opens at the scheduled start time.');
+      } finally { setJoinBusy(false); }
+    })();
   };
 
   if (loading) {
@@ -182,8 +212,8 @@ export default function LessonDetailPage() {
               <Play className="mr-2 h-4 w-4" /> {isOwn ? 'Preview lesson' : 'Watch lesson'}
             </Button>
           ) : (
-            <Button className="w-full rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 sm:w-auto" onClick={handleJoin}>
-              <Video className="mr-2 h-4 w-4" /> {live ? 'Join live lesson' : 'Join lesson room'}
+            <Button className="w-full rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 sm:w-auto" onClick={handleJoin} disabled={joinBusy}>
+              {joinBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Video className="mr-2 h-4 w-4" />} {live ? 'Join live lesson' : 'Join lesson room'}
             </Button>
           )
         ) : price > 0 ? (
