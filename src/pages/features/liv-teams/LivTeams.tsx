@@ -149,12 +149,15 @@ export default function LivTeams() {
   }, [loadData]);
 
   useEffect(() => {
-    const tab = searchParams.get('tab') as LivTeamsPage | null;
+    const tab = searchParams.get('tab');
     if (tab && ['home', 'featured', 'my-teams', 'discover', 'invitations', 'saved', 'marketplace', 'funding', 'settings'].includes(tab)) {
-      setCurrentPage(tab);
-      pageStackRef.current = [];
-      setPageDirection('forward');
-      setPageKey(k => k + 1);
+      setCurrentPage(prev => {
+        if (prev === tab) return prev;
+        pageStackRef.current = [];
+        setPageDirection('forward');
+        setPageKey(k => k + 1);
+        return tab as LivTeamsPage;
+      });
     }
   }, [searchParams]);
 
