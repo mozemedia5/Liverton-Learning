@@ -12,6 +12,7 @@ import { getDashboardRoute } from '@/lib/authNavigation';
 // Pages
 const LandingPage = lazy(() => import('@/pages/LandingPage'));
 const UnifiedDashboard = lazy(() => import('@/pages/UnifiedDashboard'));
+const LessonDetailPage = lazy(() => import('@/pages/lessons/LessonDetailPage'));
 const Login = lazy(() => import('@/pages/Login'));
 const Register = lazy(() => import('@/pages/register/Register'));
 const VerifyEmail = lazy(() => import('@/pages/register/VerifyEmail'));
@@ -205,6 +206,7 @@ function AppRoutes() {
 
       {/* Unified account landing. Legacy role-specific destinations resolve here. */}
       <Route path="/dashboard" element={<ProtectedRoute><AuthenticatedLayout><UnifiedDashboard /></AuthenticatedLayout></ProtectedRoute>} />
+      <Route path="/lessons/:lessonId" element={<ProtectedRoute><AuthenticatedLayout><LessonDetailPage /></AuthenticatedLayout></ProtectedRoute>} />
       <Route path="/student/*" element={<Navigate to="/dashboard" replace />} />
       <Route path="/teacher/*" element={<Navigate to="/dashboard" replace />} />
       <Route path="/parent/*" element={<Navigate to="/dashboard" replace />} />

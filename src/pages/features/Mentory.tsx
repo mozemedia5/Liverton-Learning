@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, CircleAlert, Loader2, MessageCircle, Plus, Search, Users, X, Upload, Video } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, CalendarPlus, Check, ChevronDown, CircleAlert, Loader2, MessageCircle, Plus, Search, Users, X, Upload, Video } from 'lucide-react';
 import { addWorkspaceItem, changeMentorshipStatus, decideRequest, getMyMentorProfile, listMentorProfiles, listMentorships, listRequests, listWorkspaceItems, saveMentorProfile, updateWorkspaceItem, withdrawRequest } from '@/services/mentoryService';
 import { calculateGoalProgress } from '@/lib/mentoryDomain';
 import { filterMentorProfiles } from '@/lib/mentoryDiscovery';
@@ -12,6 +12,7 @@ import { addMilestone, listMilestones, setMilestoneStatus } from '@/services/men
 import type { MentoryMilestone } from '@/types/mentoryExtended';
 import { MENTORY_AUDIENCES, MENTORY_TOPIC_GROUPS } from '@/lib/mentoryTaxonomy';
 import { uploadToCloudinary, mapFileToCloudinaryType } from '@/services/cloudinaryService';
+import { createLesson } from '@/lib/zoomService';
 import './mentory.css';
 
 const input = 'w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-600 focus:ring-2 focus:ring-slate-900/10 dark:border-slate-700 dark:text-slate-100 dark:focus:border-slate-400';
@@ -41,6 +42,7 @@ export default function Mentory() {
   const [showForm, setShowForm] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [hasSavedDraft, setHasSavedDraft] = useState(false);
+  const [lessonDialog, setLessonDialog] = useState<null | 'post' | 'schedule'>(null);
   const uid = currentUser?.uid || '';
   const selected = relationships.find(relationship => relationship.id === mentorshipId);
   const activeMentorshipId = selected?.id;
@@ -132,7 +134,7 @@ export default function Mentory() {
 
   const pendingRequests = requests.filter(request => request.mentorId === uid && request.status === 'pending').length;
   return <main className="mentory-page mx-auto max-w-6xl space-y-6 p-4 pb-28 md:p-8">
-    <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm font-semibold tracking-wide text-emerald-800 dark:text-emerald-300">Mentory</p><h1 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight text-slate-950 dark:text-white md:text-4xl">Make progress with someone in your corner.</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Find a mentor, share what you know, and work toward a goal together.</p></div><div className="flex flex-wrap items-center gap-2"><button className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" onClick={() => navigate('/mentory/community')}>Groups & programmes</button>{mine ? <button className={button} onClick={() => setShowForm(true)}>Edit mentor profile <ArrowRight size={15}/></button> : <button className={button} onClick={openProfilePrompt}>{hasSavedDraft ? 'Continue profile setup' : 'Create mentor profile'}</button>}</div></header>
+    <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm font-semibold tracking-wide text-emerald-800 dark:text-emerald-300">Mentory</p><h1 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight text-slate-950 dark:text-white md:text-4xl">Make progress with someone in your corner.</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Find a mentor, share what you know, and work toward a goal together.</p></div><div className="flex flex-wrap items-center gap-2"><button className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" onClick={() => navigate('/mentory/community')}>Groups & programmes</button>{mine ? <><button className={button} onClick={() => setLessonDialog('post')}><Video size={15}/> Post a lesson</button><button className={button} onClick={() => setLessonDialog('schedule')}><CalendarPlus size={15}/> Schedule live lesson</button><button className={button} onClick={() => setShowForm(true)}>Edit mentor profile <ArrowRight size={15}/></button></> : <button className={button} onClick={openProfilePrompt}>{hasSavedDraft ? 'Continue profile setup' : 'Create mentor profile'}</button>}</div></header>
     {mine && <button onClick={() => navigate(`/mentory/profile/${uid}`)} className="group flex w-full items-center gap-4 rounded-3xl border border-[#e6eee8] bg-gradient-to-r from-[#f1f6f0] via-white to-[#f6f0fb] p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-[#201a28] sm:p-5"><div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border-4 border-white bg-[#e5efe8] text-xl font-bold text-slate-700 shadow-sm dark:border-slate-800 dark:bg-slate-700 dark:text-white">{mine.profileImageUrl ? <img src={mine.profileImageUrl} alt={`${mine.displayName} profile`} className="h-full w-full object-cover"/> : mine.displayName.slice(0, 1).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="text-[10px] font-medium text-emerald-800 dark:text-emerald-300">Your mentor profile</p><h2 className="mt-1 truncate font-bold text-slate-950 dark:text-white">{mine.displayName}</h2><p className="truncate text-sm text-slate-600 dark:text-slate-300">{mine.headline}</p></div><span className="hidden rounded-full bg-white/80 px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-sm dark:bg-slate-800 dark:text-emerald-200 sm:inline-flex">View profile <ArrowRight size={14} className="ml-1"/></span></button>}
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Mentory sections">{(['discover', 'requests', 'mentorships'] as const).map(item => <button key={item} role="tab" aria-selected={tab === item} onClick={() => setTab(item)} className={`rounded-xl px-4 py-2.5 text-sm font-semibold capitalize transition ${tab === item ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'}`}>{item}{item === 'requests' && pendingRequests > 0 ? ` (${pendingRequests})` : ''}</button>)}</div>
     {tab === 'discover' ? <><div className={`${panel} !p-0`}><label className="flex items-center gap-3 px-4"><Search size={19} className="shrink-0 text-slate-500"/><input className="w-full bg-transparent py-4 text-sm text-slate-900 outline-none placeholder:text-slate-500 dark:text-white" placeholder="Search by name, subject, or skill" value={queryText} onChange={event => setQueryText(event.target.value)}/><span className="sr-only">Search mentor profiles</span></label></div>
@@ -149,6 +151,16 @@ export default function Mentory() {
       {filteredProfiles.length ? <div className="grid gap-3 sm:gap-5 md:grid-cols-2">{filteredProfiles.map(profile => <article key={profile.ownerId} className="mentory-profile-card group min-w-0 overflow-hidden rounded-xl sm:rounded-2xl border border-slate-200 bg-white transition-colors hover:border-emerald-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-800"><div className="h-1 bg-emerald-700 dark:bg-emerald-500"/><div className="p-4 sm:p-6"><button onClick={() => navigate(`/mentory/profile/${profile.ownerId}`)} className="flex w-full min-w-0 items-center gap-3 text-left sm:gap-4"><div className="grid h-14 w-14 shrink-0 sm:h-[68px] sm:w-[68px] place-items-center overflow-hidden rounded-full bg-emerald-50 text-xl font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">{profile.profileImageUrl ? <img src={profile.profileImageUrl} alt={`${profile.displayName} portrait`} className="h-full w-full object-cover"/> : profile.displayName.slice(0, 1).toUpperCase()}</div><span className="min-w-0 flex-1"><strong className="block truncate text-base font-bold text-slate-950 dark:text-white sm:text-lg">{profile.displayName}</strong><span className="mt-1 line-clamp-2 block text-sm leading-5 text-slate-600 dark:text-slate-300">{profile.headline}</span><span className="mt-1 block truncate text-xs text-slate-500">{profile.location || ''}</span></span><ArrowRight className="shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-emerald-700 dark:group-hover:text-emerald-300" size={18}/></button><div className="mt-4 flex flex-wrap gap-1.5 sm:mt-5 sm:gap-2">{profile.expertise.slice(0, 3).map(topic => <span key={topic} className="rounded-full bg-[#f4f6f2] px-2.5 py-1 text-[11px] sm:px-3 sm:py-1.5 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{topic}</span>)}{profile.expertise.length > 3 && <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800">+{profile.expertise.length - 3}</span>}</div><div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-3 border-t border-slate-100 pt-3 dark:border-slate-800 sm:mt-5 sm:pt-4"><div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 sm:text-xs"><span className="inline-flex items-center gap-1"><Users size={14}/>{Number(profile.followerCount || 0)}</span><span className="inline-flex items-center gap-1"><Video size={14}/>{Number(profile.videosPosted || 0)}</span><span>{profile.experienceYears} yrs</span></div><button className="shrink-0 rounded-lg bg-emerald-800 px-3 py-2 text-xs font-semibold sm:px-3.5 text-white transition hover:bg-emerald-900 dark:bg-emerald-700 dark:hover:bg-emerald-600" onClick={() => navigate(`/mentory/profile/${profile.ownerId}`)}>View profile</button></div></div></article>)}</div> : <Empty title="No mentors found" message="Try another subject or skill. Mentor listings appear here when people publish their profiles."/>}</>
       : tab === 'requests' ? <div className="space-y-3">{requests.length ? requests.map(request => <article key={request.id} className={`${panel} flex flex-wrap items-center justify-between gap-4`}><div><strong>{request.mentorId === uid ? `Request from ${request.menteeName}` : `Request to ${request.mentorName}`}</strong><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{request.objectives}</p><span className="text-xs font-semibold capitalize text-emerald-800 dark:text-emerald-400">{request.status}</span></div><div className="flex gap-2">{request.status === 'pending' && request.mentorId === uid && <><button className={button} onClick={() => void act(() => decideRequest(uid, request, 'accepted'), 'Request accepted')}>Accept</button><button className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700" onClick={() => void act(() => decideRequest(uid, request, 'declined'), 'Request declined')}>Decline</button></>}{request.status === 'pending' && request.menteeId === uid && <button className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700" onClick={() => void act(() => withdrawRequest(uid, request), 'Request withdrawn')}>Withdraw</button>}</div></article>) : <Empty title="No requests yet" message="Mentorship requests and their status will appear here."/>}</div>
       : <div className="grid gap-4 md:grid-cols-2">{relationships.length ? relationships.map(relationship => <article key={relationship.id} className={panel}><p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">{relationship.status.replace(/^./, letter => letter.toUpperCase())}</p><h2 className="mt-1 font-semibold">{relationship.mentorId === uid ? relationship.menteeName : relationship.mentorName}</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{relationship.objectives}</p><button className={`${button} mt-4`} onClick={() => navigate(`/mentory/${relationship.id}`)}>Open workspace</button></article>) : <Empty title="No mentorships yet" message="Accepted requests become private, persistent workspaces."/>}</div>}
+
+    {lessonDialog && mine && (
+      <MentorLessonDialog
+        mode={lessonDialog}
+        mentorName={mine.displayName}
+        userId={uid}
+        onClose={() => setLessonDialog(null)}
+        onDone={() => { setLessonDialog(null); void refresh(); }}
+      />
+    )}
     {showForm && <ProfileDialog profile={mine} userId={uid} initialView="form" onClose={() => { setShowForm(false); navigate('/mentory'); }} onSubmit={createProfile}/>}
     {showPrompt && <ProfilePrompt hasSavedDraft={hasSavedDraft} onClose={() => setShowPrompt(false)} onProceed={() => { setShowPrompt(false); setShowForm(true); }}/>}
   </main>;
@@ -473,3 +485,252 @@ function ProfilePhotoUpload({ value, uploading, onUploading, onChange }: { value
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="mentor-field-label block space-y-1.5 text-base font-semibold text-slate-800 dark:text-slate-200">{label}{children}</label>; }
 function Workspace({ title, icon, children, onAdd }: { title: string; icon: React.ReactNode; children: React.ReactNode; onAdd: () => void }) { return <section className={panel}><header className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold">{icon}{title}</h2><button aria-label={`Add ${title}`} onClick={onAdd} className="rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800"><Plus size={16}/></button></header>{children || <p className="text-sm text-slate-600 dark:text-slate-300">Nothing here yet.</p>}</section>; }
 function Empty({ title, message }: { title: string; message: string }) { return <div className={`${panel} text-center`}><Users className="mx-auto mb-2 text-slate-500"/><h2 className="font-semibold">{title}</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{message}</p></div>; }
+
+
+const LESSON_TIME_ZONES = [
+  'Africa/Kampala', 'Africa/Nairobi', 'Africa/Dar_es_Salaam', 'Africa/Johannesburg', 'Africa/Lagos', 'Africa/Cairo', 'Africa/Accra',
+  'Europe/London', 'Europe/Berlin', 'Europe/Paris', 'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo',
+  'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'America/Toronto', 'America/Sao_Paulo',
+  'Australia/Sydney', 'Pacific/Auckland', 'UTC',
+] as const;
+
+function MentorLessonDialog({ mode, mentorName, userId, onClose, onDone }: {
+  mode: 'post' | 'schedule';
+  mentorName: string;
+  userId: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const isSchedule = mode === 'schedule';
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState('');
+  const [price, setPrice] = useState('');
+  const [currency, setCurrency] = useState('UGX');
+  const [teamPricingText, setTeamPricingText] = useState('');
+  const [prerequisites, setPrerequisites] = useState('');
+  const [agendaText, setAgendaText] = useState('');
+  const [date, setDate] = useState('');
+  const [startTime, setStartTime] = useState('10:00');
+  const [duration, setDuration] = useState('60');
+  const [timeZone, setTimeZone] = useState<string>('Africa/Kampala');
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadPct, setUploadPct] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const zonedToUtcIso = (localDate: string, time: string, zone: string): string => {
+    const [y, mo, d] = localDate.split('-').map(Number);
+    const [hh, mm] = time.split(':').map(Number);
+    const asUtc = Date.UTC(y, (mo || 1) - 1, d || 1, hh || 0, mm || 0);
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(asUtc));
+    const get = (t: string) => Number((parts.match(new RegExp(`${t}: (\\d+)`)) || [])[1] || 0);
+    const zoneAsUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'));
+    return new Date(asUtc - (zoneAsUtc - asUtc)).toISOString();
+  };
+
+  const handleVideo = async (file: File | null) => {
+    setError('');
+    if (!file) return;
+    if (!file.type.startsWith('video/')) { setError('Please choose a video file for this lesson.'); return; }
+    setVideoFile(file);
+    setUploading(true);
+    setUploadPct(0);
+    try {
+      const url = await uploadToCloudinary(file, mapFileToCloudinaryType(file), {
+        userId,
+        referenceId: 'mentory-lesson',
+        purpose: 'mentory_lesson_video',
+        onProgress: (p: number) => setUploadPct(Math.round(p)),
+      });
+      setVideoUrl(url);
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : 'Video upload failed. Please try again.');
+      setVideoFile(null);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    if (!title.trim()) { setError('Add a lesson title.'); return; }
+    if (!description.trim()) { setError('Add a short description of the lesson.'); return; }
+    if (!isSchedule && !videoUrl) { setError(uploading ? 'Your video is still uploading…' : 'Upload the lesson video to post it.'); return; }
+    if (isSchedule && !date) { setError('Choose the date for this live lesson.'); return; }
+    const priceNum = Math.max(0, Number(price || 0) || 0);
+    const teamPricing = teamPricingText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const match = line.match(/^(\d+)\s*[-–—to]+\s*(\d+|\+)?\s*[:=]\s*([\d,.\s]+)$/i) || line.match(/^(\d+)\+\s*[:=]\s*([\d,.\s]+)$/);
+        if (!match) return null;
+        const minMembers = Number(match[1]);
+        const isPlus = match.length === 3 || (match[2] || '').includes('+') || !match[2];
+        const maxMembers = isPlus ? null : Number(match[2]);
+        const priceValue = Number(String(match[match.length - 1]).replace(/[^0-9.]/g, ''));
+        if (!Number.isFinite(minMembers) || minMembers < 2 || !Number.isFinite(priceValue) || priceValue < 0) return null;
+        if (maxMembers != null && maxMembers < minMembers) return null;
+        return { minMembers, maxMembers, price: priceValue };
+      })
+      .filter((band): band is { minMembers: number; maxMembers: number | null; price: number } => Boolean(band));
+    if (teamPricingText.trim() && teamPricing.length === 0) {
+      setError('Team prices look incorrect. Use one range per line, e.g. "2-5: 50000" or "16+: 200000".');
+      return;
+    }
+    const agenda = agendaText.split('\n').map((s) => s.trim()).filter(Boolean);
+    const durationNum = Math.max(5, Number(duration || 60) || 60);
+    let scheduledDate = new Date().toISOString();
+    let endDate: string | undefined;
+    if (isSchedule) {
+      try {
+        scheduledDate = zonedToUtcIso(date, startTime, timeZone);
+        endDate = new Date(new Date(scheduledDate).getTime() + durationNum * 60000).toISOString();
+      } catch { setError('That date and time could not be understood. Please check them.'); return; }
+    }
+    setSaving(true);
+    try {
+      await createLesson({
+        title: title.trim(),
+        description: description.trim(),
+        teacherId: userId,
+        teacherName: mentorName,
+        scheduledDate,
+        duration: isSchedule ? durationNum : 0,
+        enrollmentFee: priceNum,
+        price: priceNum,
+        teamPricing: teamPricing.length ? teamPricing : undefined,
+        currency: currency.toUpperCase(),
+        category: category.trim() || undefined,
+        agenda: agenda.length ? agenda : undefined,
+        prerequisites: prerequisites.trim() || undefined,
+        timeZone: isSchedule ? timeZone : undefined,
+        endDate,
+        kind: isSchedule ? 'live' : 'video',
+        videoUrl: isSchedule ? undefined : videoUrl,
+        status: isSchedule ? 'scheduled' : 'completed',
+        source: 'mentory',
+      });
+      onDone();
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not publish this lesson. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const fieldLabel = 'block text-sm font-semibold text-slate-800 dark:text-slate-100';
+  const fieldHelp = 'mt-1 text-xs text-slate-500 dark:text-slate-400';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={isSchedule ? 'Schedule a live lesson' : 'Post a lesson'}>
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-slate-900 sm:rounded-3xl sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-slate-950 dark:text-white">{isSchedule ? 'Schedule a live lesson' : 'Post a lesson'}</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{isSchedule ? 'Learners will see the date, time, price and what you will teach.' : 'Upload a recorded lesson video, like a TikTok post.'}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X size={20} /></button>
+        </div>
+
+        <form onSubmit={submit} className="mt-5 space-y-4">
+          {!isSchedule && (
+            <div>
+              <label className={fieldLabel} htmlFor="lesson-video">Lesson video</label>
+              <input id="lesson-video" type="file" accept="video/*" className="mt-2 w-full text-sm text-slate-600 dark:text-slate-300" onChange={(e) => void handleVideo(e.target.files?.[0] || null)} disabled={uploading} />
+              {uploading && <p className={fieldHelp}>Uploading video… {uploadPct}%</p>}
+              {videoUrl && !uploading && <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">Video ready to post.</p>}
+              {videoFile && !videoUrl && !uploading && <p className={fieldHelp}>{videoFile.name}</p>}
+            </div>
+          )}
+
+          <div>
+            <label className={fieldLabel} htmlFor="lesson-title">Title of the lesson</label>
+            <input id="lesson-title" className={`${input} mt-2`} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Introduction to Photosynthesis" maxLength={120} />
+          </div>
+
+          <div>
+            <label className={fieldLabel} htmlFor="lesson-description">Description</label>
+            <textarea id="lesson-description" className={`${input} mt-2`} value={description} onChange={(e) => setDescription(e.target.value)} rows={4} placeholder="What is this lesson about? Links you paste here stay clickable for learners." maxLength={2000} />
+            <p className={fieldHelp}>You can paste links in the description — learners can tap them.</p>
+          </div>
+
+          <div>
+            <label className={fieldLabel} htmlFor="lesson-category">Category</label>
+            <input id="lesson-category" className={`${input} mt-2`} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. Biology, Mathematics, ICT" maxLength={60} />
+          </div>
+
+          <div>
+            <label className={fieldLabel} htmlFor="lesson-agenda">{isSchedule ? 'Agenda — what you will teach (one point per line)' : 'What learners will learn (one point per line)'}</label>
+            <textarea id="lesson-agenda" className={`${input} mt-2`} value={agendaText} onChange={(e) => setAgendaText(e.target.value)} rows={4} placeholder={'First point\nSecond point\nThird point'} />
+          </div>
+
+          <div>
+            <label className={fieldLabel} htmlFor="lesson-prereq">Prerequisites (optional)</label>
+            <textarea id="lesson-prereq" className={`${input} mt-2`} value={prerequisites} onChange={(e) => setPrerequisites(e.target.value)} rows={2} placeholder="What should learners know or bring before this lesson?" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={fieldLabel} htmlFor="lesson-price">Individual price (0 = free)</label>
+              <input id="lesson-price" type="number" min="0" step="1" inputMode="numeric" className={`${input} mt-2`} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" />
+            </div>
+            <div>
+              <label className={fieldLabel} htmlFor="lesson-currency">Currency</label>
+              <select id="lesson-currency" className={`${input} mt-2`} value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                {['UGX', 'KES', 'TZS', 'USD', 'GBP', 'EUR', 'NGN', 'ZAR'].map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className={fieldLabel} htmlFor="lesson-team-price">Team price ranges (optional)</label>
+            <textarea id="lesson-team-price" className={`${input} mt-2`} value={teamPricingText} onChange={(e) => setTeamPricingText(e.target.value)} rows={3} placeholder={'2-5: 50000\n6-15: 120000\n16+: 200000'} />
+            <p className={fieldHelp}>One range per line. A team owner or admin buys once for the whole team — every member gets access. Leave blank if teams cannot buy this lesson.</p>
+          </div>
+
+          {isSchedule && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={fieldLabel} htmlFor="lesson-date">Date</label>
+                  <input id="lesson-date" type="date" className={`${input} mt-2`} value={date} onChange={(e) => setDate(e.target.value)} />
+                </div>
+                <div>
+                  <label className={fieldLabel} htmlFor="lesson-start">Start time</label>
+                  <input id="lesson-start" type="time" className={`${input} mt-2`} value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={fieldLabel} htmlFor="lesson-duration">Duration (minutes)</label>
+                  <input id="lesson-duration" type="number" min="5" step="5" inputMode="numeric" className={`${input} mt-2`} value={duration} onChange={(e) => setDuration(e.target.value)} />
+                </div>
+                <div>
+                  <label className={fieldLabel} htmlFor="lesson-zone">Time zone</label>
+                  <select id="lesson-zone" className={`${input} mt-2`} value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
+                    {LESSON_TIME_ZONES.map((zone) => <option key={zone} value={zone}>{zone.replace('_', ' ')}</option>)}
+                  </select>
+                  <p className={fieldHelp}>Choose your region’s time zone — learners see it on the lesson.</p>
+                </div>
+              </div>
+            </>
+          )}
+
+          {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300" role="alert">{error}</p>}
+
+          <div className="flex gap-2 pt-1">
+            <button type="button" onClick={onClose} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200" disabled={saving}>Cancel</button>
+            <button type="submit" className={`${button} flex-1`} disabled={saving || uploading}>
+              {saving ? 'Publishing…' : isSchedule ? 'Schedule lesson' : 'Post lesson'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

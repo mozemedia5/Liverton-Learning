@@ -16,7 +16,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { initializeModulePayment, subscribeToPaymentHistory, verifyModulePayment, type PaymentRecord } from '@/services/paymentService';
+import { initializeModulePayment, subscribeToPaymentHistory, verifyLessonPayment, verifyModulePayment, type PaymentRecord } from '@/services/paymentService';
 import { getCourse, type Course } from '@/services/courseService';
 import { toast } from 'sonner';
 
@@ -71,6 +71,8 @@ export default function Payments() {
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const courseId = searchParams.get('courseId');
+  const lessonId = searchParams.get('lessonId');
+  const teamId = searchParams.get('teamId');
 
   useEffect(() => {
     if (!currentUser) return;
@@ -118,19 +120,25 @@ export default function Payments() {
     if (!transactionId || !txRef) return;
     let active = true;
     setVerifying(true);
-    verifyModulePayment(transactionId, txRef).then((result) => {
+    const verify: Promise<{ verified: boolean; accessGranted: boolean; lessonId?: string; courseId?: string; teamId?: string }> = lessonId ? verifyLessonPayment(transactionId, txRef) : verifyModulePayment(transactionId, txRef);
+    verify.then((result) => {
       if (!active) return;
+      if (result.accessGranted && result.lessonId) {
+        toast.success(result.teamId ? 'Team payment verified. The lesson is now available to every team member.' : 'Payment verified. Your lesson is now available.');
+        navigate(`/lessons/${result.lessonId}`, { replace: true });
+        return;
+      }
       if (result.accessGranted && result.courseId) {
         toast.success('Payment verified. Your module is now available.');
         navigate(`/student/courses/${result.courseId}`, { replace: true });
       } else {
-        toast.error('Payment could not be verified. No module access was granted.');
+        toast.error('Payment could not be verified. No access was granted.');
       }
     }).catch((error) => {
       if (active) toast.error(error instanceof Error ? error.message : 'Payment verification failed.');
     }).finally(() => { if (active) setVerifying(false); });
     return () => { active = false; };
-  }, [currentUser, navigate, searchParams]);
+  }, [currentUser, lessonId, navigate, searchParams, teamId]);
 
   const displayedPayments: Array<Payment | PaymentRecord> = livePayments.length ? livePayments : mockPayments;
   const totalSpent = displayedPayments

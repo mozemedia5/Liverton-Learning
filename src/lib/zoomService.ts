@@ -38,6 +38,21 @@ export interface ZoomLesson {
   status?: 'scheduled' | 'ongoing' | 'completed' | 'cancelled';
   createdAt?: string;
   updatedAt?: string;
+  // Featured / Mentory lesson extensions (all optional for older documents)
+  kind?: 'live' | 'video';
+  category?: string;
+  currency?: string;
+  price?: number;
+  /** Team price range for teams of this size band. Optional; older lessons have none. */
+  teamPricing?: Array<{ minMembers: number; maxMembers: number | null; price: number }>;
+  agenda?: string[];
+  prerequisites?: string;
+  timeZone?: string;
+  endDate?: string;
+  videoUrl?: string;
+  thumbnailUrl?: string;
+  meetingUrl?: string;
+  source?: 'mentory' | 'zoom' | 'tearn';
 }
 
 export interface StudentEnrollment {
@@ -48,6 +63,10 @@ export interface StudentEnrollment {
   lessonTitle: string;
   enrolledAt: string;
   status: 'enrolled' | 'attended' | 'cancelled';
+  teamId?: string;
+  teamName?: string;
+  buyerId?: string;
+  paymentId?: string;
 }
 
 export interface LessonHistory {

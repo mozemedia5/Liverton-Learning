@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import {
-  Users, Calendar, FileText, Landmark, MessageSquare, TrendingUp,
+  Users, Calendar, FileText, GraduationCap, Landmark, MessageSquare, TrendingUp,
   ArrowLeft, Trophy, CalendarDays, Wallet, Activity, Trash2, Bot,
   Shield, Loader2, LogIn, LogOut, Pencil, Lock, LayoutGrid, Megaphone,
   Globe, UserPlus, Copy, Share2, MoreVertical
@@ -54,6 +54,7 @@ import TeamWorkspaceFinance from './TeamWorkspaceFinance';
 import TeamWorkspacePolls from './TeamWorkspacePolls';
 import TeamWorkspaceAnalytics from './TeamWorkspaceAnalytics';
 import TeamWorkspaceHanna from './TeamWorkspaceHanna';
+import TeamWorkspaceLessons from './TeamWorkspaceLessons';
 
 const teamRoleOptions: { value: TeamRole; label: string }[] = [
   { value: 'admin', label: 'Admin' },
@@ -613,6 +614,7 @@ export default function TeamWorkspace() {
   const workspaceTabs = [
     { value: 'dashboard', label: 'Dashboard', icon: <LayoutGrid className="w-4 h-4" />, locked: false },
     { value: 'chat', label: 'Chat', icon: <MessageSquare className="w-4 h-4" />, locked: !canParticipate },
+    { value: 'lessons', label: 'Lessons', icon: <GraduationCap className="w-4 h-4" />, locked: !canParticipate },
     { value: 'hanna', label: 'Hanna', icon: <Bot className="w-4 h-4" />, locked: !canParticipate },
     { value: 'members', label: 'Members', icon: <Users className="w-4 h-4" />, locked: false },
     { value: 'files', label: 'Files', icon: <FileText className="w-4 h-4" />, locked: !canParticipate },
@@ -1020,6 +1022,11 @@ export default function TeamWorkspace() {
         {/* ============================ CALENDAR ============================ */}
         <TabsContent value="calendar" className="outline-none">
           {canParticipate && <TeamWorkspaceCalendar teamId={team.id} teamRole={currentMemberRole} />}
+        </TabsContent>
+
+        {/* ============================ LESSONS ============================ */}
+        <TabsContent value="lessons" className="outline-none">
+          {canParticipate && <TeamWorkspaceLessons teamId={team.id} teamName={team.name} isOwnerOrAdmin={isAdminOrOwner} />}
         </TabsContent>
 
         {/* ============================ FINANCE ============================ */}
