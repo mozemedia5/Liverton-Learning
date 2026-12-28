@@ -1,6 +1,6 @@
 /**
  * Date Separator Component
- * Renders a date separator in the chat to show different days
+ * Flat centered label between days in the chat (no card, no shadow).
  */
 
 interface DateSeparatorProps {
@@ -9,12 +9,10 @@ interface DateSeparatorProps {
 
 export function DateSeparator({ dateLabel }: DateSeparatorProps) {
   return (
-    <div className="flex items-center justify-center my-4">
-      <div className="flex-1 border-t border-gray-200 dark:border-gray-700"></div>
-      <div className="px-4 py-1 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 text-xs font-medium rounded-full shadow-sm">
+    <div className="flex justify-center my-3" role="separator">
+      <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
         {dateLabel}
-      </div>
-      <div className="flex-1 border-t border-gray-200 dark:border-gray-700"></div>
+      </span>
     </div>
   );
 }

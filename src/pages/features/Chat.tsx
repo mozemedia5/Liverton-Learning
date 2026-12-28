@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Fragment } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -101,8 +101,8 @@ export default function Chat() {
 
   // Chat settings state
   const [chatSettings, setChatSettings] = useState<ChatSettingsType>({
-    theme: 'dark',
-    wallpaper: '#212121',
+    theme: 'light',
+    wallpaper: '',
     wallpaperType: 'color',
     fontStyle: 'normal',
     fontSize: 14,
@@ -112,17 +112,40 @@ export default function Chat() {
     dataProtectionEnabled: false,
   });
   
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const nearBottomRef = useRef(true);
+  const activeChatRef = useRef<string | null>(null);
 
-  // Scroll to bottom of messages
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  // Scroll only the message list (never the page) to the latest message.
+  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+    const el = messagesScrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+    else messagesEndRef.current?.scrollIntoView({ behavior });
   };
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    if (!messages.length) return;
+    const switchedChat = activeChatRef.current !== (selectedChat?.id ?? null);
+    activeChatRef.current = selectedChat?.id ?? null;
+    const last = messages[messages.length - 1];
+    const mine = !!currentUser && last.senderId === currentUser.uid;
+    if (switchedChat || mine || nearBottomRef.current) {
+      scrollToBottom(switchedChat ? 'auto' : 'smooth');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, selectedChat?.id, currentUser?.uid]);
+
+  // Grow the composer up to ~5 lines, then scroll inside it.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+    el.style.overflowY = el.scrollHeight > 120 ? 'auto' : 'hidden';
+  }, [messageInput]);
 
   // Listen to user's chats (+ honor /chat/:chatId deep links)
   useEffect(() => {
@@ -419,7 +442,7 @@ export default function Chat() {
 
   if (loading) {
     return (
-    <div className="flex items-center justify-center h-screen bg-white dark:bg-black">
+    <div className="flex items-center justify-center h-[100dvh] bg-white dark:bg-neutral-950">
       <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
     </div>
   );
@@ -471,20 +494,23 @@ export default function Chat() {
   return (
     <>
       <SEO title="Chats" description="Chat with teachers, students and school teams on Liverton Learning." noIndex />
-    <div className="liv-chat-page flex h-full overflow-hidden relative">
+    <div
+      className="liv-chat-page flex h-[100dvh] max-h-[100dvh] overflow-hidden relative bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100"
+      style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' }}
+    >
 
       {/* Sidebar - Chat List */}
       <aside 
         className={`
           ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-          liv-chat-sidebar fixed inset-y-0 left-0 z-30 w-[260px] lg:relative lg:translate-x-0
-          backdrop-blur-md
-          transition-all duration-300 ease-in-out flex flex-col z-20
+          liv-chat-sidebar fixed inset-y-0 left-0 z-30 w-[300px] max-w-[85vw] shrink-0 lg:relative lg:translate-x-0
+          bg-white dark:bg-neutral-950 border-r border-black/[0.06] dark:border-white/10
+          transition-transform duration-200 ease-out flex flex-col
         `}
       >
         {/* Sidebar Header */}
-        <div className="liv-chat-sidebar-header p-4 border-b border-gray-200 dark:border-white/5 flex items-center justify-between">
-          <h1 className="text-xl font-bold">Chat</h1>
+        <div className="liv-chat-sidebar-header px-4 h-14 shrink-0 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between">
+          <h1 className="text-[17px] font-semibold">Chat</h1>
           <div className="flex gap-2">
             <Button 
               variant="ghost" 
@@ -513,7 +539,7 @@ export default function Chat() {
               placeholder="Search chats..."
               value={chatFilter}
               onChange={(e) => setChatFilter(e.target.value)}
-              className="pl-10 bg-gray-100 dark:bg-white/5 border-none rounded-full"
+              className="pl-10 bg-neutral-100 dark:bg-neutral-800/80 border-none rounded-full h-9 text-[15px]"
             />
             {chatFilter && (
               <button
@@ -556,17 +582,17 @@ export default function Chat() {
                   key={chat.id}
                   onClick={() => openChat(chat)}
                   className={`
-                    w-full p-4 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors relative group
-                    ${selectedChat?.id === chat.id ? 'bg-emerald-500/10 border-r-2 border-emerald-500' : ''}
+                    w-full px-3 py-2.5 flex items-center gap-3 hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors duration-150 relative group
+                    ${selectedChat?.id === chat.id ? 'bg-neutral-100 dark:bg-white/10' : ''}
                   `}
                 >
-                  <Avatar className="w-12 h-12 border-2 border-white dark:border-gray-800">
+                  <Avatar className="w-11 h-11 shrink-0">
                     {(() => {
                       const otherId = chat.participants.find(id => id !== currentUser?.uid);
                       const pic = otherId ? profilePictures[otherId] : '';
                       return pic ? <AvatarImage src={pic} alt={getOtherParticipantName(chat)} className="object-cover" /> : null;
                     })()}
-                    <AvatarFallback className="bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400 font-semibold">
+                    <AvatarFallback className="bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 font-medium">
                       {getInitials(getOtherParticipantName(chat))}
                     </AvatarFallback>
                   </Avatar>
@@ -611,7 +637,7 @@ export default function Chat() {
         </div>
 
         {/* Elegant Bottom Actions within Chat Sidebar */}
-        <div className="p-4 border-t border-gray-200 dark:border-white/5 bg-slate-50/50 dark:bg-white/5 flex flex-col gap-1 text-xs">
+        <div className="p-3 border-t border-black/[0.06] dark:border-white/10 flex flex-col gap-1 text-[13px] shrink-0">
           <button
             onClick={() => setIsSettingsOpen(true)}
             className="w-full text-left px-3 py-2 hover:bg-slate-200/50 dark:hover:bg-white/10 rounded-xl flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200 transition-colors"
@@ -644,11 +670,11 @@ export default function Chat() {
       )}
 
       {/* Main Chat Area */}
-      <main className="flex-1 flex flex-col min-w-0 relative z-10">
+      <main className="flex-1 flex flex-col min-w-0 min-h-0 relative">
         {selectedChat ? (
           <>
             {/* Chat Header */}
-            <header className="liv-chat-header p-4 border-b border-gray-200 dark:border-white/5 flex items-center justify-between bg-white/80 dark:bg-[#07070a]/80 backdrop-blur-md sticky top-0 z-20">
+            <header className="liv-chat-header shrink-0 h-14 px-3 sm:px-4 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between bg-white dark:bg-neutral-950">
               <div className="flex items-center gap-3">
                 <Button 
                   variant="ghost" 
@@ -669,13 +695,13 @@ export default function Chat() {
                       const pic = otherId ? profilePictures[otherId] : '';
                       return pic ? <AvatarImage src={pic} alt={getOtherParticipantName(selectedChat)} className="object-cover" /> : null;
                     })()}
-                    <AvatarFallback className="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+                    <AvatarFallback className="bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                       {getInitials(getOtherParticipantName(selectedChat))}
                     </AvatarFallback>
                   </Avatar>
                   <div>
-                    <h2 className="font-bold leading-tight">{getOtherParticipantName(selectedChat)}</h2>
-                    <span className="text-xs text-gray-500 capitalize">{getOtherParticipantRole(selectedChat).replace('_', ' ')}</span>
+                    <h2 className="font-semibold text-[15px] leading-tight truncate">{getOtherParticipantName(selectedChat)}</h2>
+                    <span className="text-xs text-neutral-500 capitalize">{getOtherParticipantRole(selectedChat).replace('_', ' ')}</span>
                   </div>
                 </div>
               </div>
@@ -706,80 +732,94 @@ export default function Chat() {
               </div>
             </header>
 
-            {/* Messages Area with Wallpaper */}
+            {/* Messages: the only scrolling region */}
             <div
-              className="liv-chat-messages flex-1 overflow-y-auto p-4 space-y-1"
+              ref={messagesScrollRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+              }}
+              className="liv-chat-messages flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-4 py-2"
               style={getWallpaperStyle()}
             >
-              {messagesLoading && <p className="py-8 text-center text-sm text-gray-500" role="status">Loading conversation…</p>}
+              {messagesLoading && <p className="py-8 text-center text-sm text-neutral-500" role="status">Loading conversation…</p>}
               {messageError && <p className="py-8 text-center text-sm text-amber-700 dark:text-amber-300" role="alert">{messageError}</p>}
-              {!messagesLoading && !messageError && messages.length === 0 && <p className="py-8 text-center text-sm text-gray-500">No messages yet. Start the conversation below.</p>}
+              {!messagesLoading && !messageError && messages.length === 0 && <p className="py-8 text-center text-sm text-neutral-500">No messages yet. Start the conversation below.</p>}
               {!messageError && messageGroups.map((group, groupIdx) => (
-                <div key={groupIdx}>
-                  {/* Date Separator */}
+                <Fragment key={`${group.dateLabel}-${groupIdx}`}>
                   <DateSeparator dateLabel={group.dateLabel} />
-
-                  {/* Messages for this date */}
                   {group.messages.map((msg, idx) => {
                     const isMe = msg.senderId === currentUser?.uid;
+                    const prev = idx > 0 ? group.messages[idx - 1] : null;
+                    const next = idx < group.messages.length - 1 ? group.messages[idx + 1] : null;
+                    const sameAsPrev = prev?.senderId === msg.senderId;
+                    const sameAsNext = next?.senderId === msg.senderId;
                     const hasAttachment = msg.attachments && msg.attachments.length > 0;
+                    const otherId = selectedChat.participants.find(id => id !== currentUser?.uid);
+                    const otherPic = otherId ? profilePictures[otherId] : '';
+                    const time = msg.createdAt ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
 
                     return (
-                      <div
-                        key={msg.id || idx}
-                        className={`flex ${isMe ? 'justify-end' : 'justify-start'} mb-2`}
-                      >
-                        <div className={`
-                          liv-chat-message max-w-[85%] sm:max-w-[70%] rounded-2xl p-2.5 sm:p-3 transition-all
-                          ${isMe
-                            ? `liv-chat-message-sent rounded-tr-none`
-                            : 'liv-chat-message-received rounded-tl-none'}
-                        `}
-                        style={{
-                          fontSize: `${chatSettings.fontSize}px`,
-                          fontStyle: chatSettings.fontStyle.includes('italic') ? 'italic' : 'normal',
-                          fontWeight: chatSettings.fontStyle.includes('bold') ? 'bold' : 'normal',
-                        }}
-                        >
-                          {hasAttachment && (
-                            <div className="mb-1.5 space-y-1.5">
-                              {msg.attachments?.map((attachment, attIdx) => (
-                                <div key={attIdx} className="overflow-hidden rounded-xl">
-                                  {attachment.type === 'image' ? (
-                                    <a href={attachment.url} target="_blank" rel="noopener noreferrer" className="block cursor-pointer">
-                                      <img
-                                        src={attachment.url}
-                                        alt="Shared media"
-                                        className="w-full max-h-80 object-cover rounded-xl shadow-md hover:scale-[1.01] transition-transform"
-                                      />
-                                    </a>
-                                  ) : (
-                                    <div className="flex items-center gap-2 p-2 bg-black/10 dark:bg-white/10 rounded-lg">
-                                      <FileText className="w-5 h-5 flex-shrink-0" />
-                                      <span className="text-xs font-medium truncate flex-1">{attachment.name}</span>
-                                      <a
-                                        href={attachment.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="p-1 hover:bg-black/20 dark:hover:bg-white/20 rounded transition-colors"
-                                      >
-                                        <Download className="w-4 h-4" />
+                      <Fragment key={msg.id || idx}>
+                        <div className={`liv-msg-in flex items-end gap-1.5 ${sameAsPrev ? 'mt-0.5' : 'mt-2'} ${isMe ? 'justify-end' : 'justify-start'}`}>
+                          {!isMe && (sameAsNext ? (
+                            <span className="w-7 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Avatar className="w-7 h-7 shrink-0">
+                              {otherPic ? <AvatarImage src={otherPic} alt="" className="object-cover" /> : null}
+                              <AvatarFallback className="bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 text-[10px] font-medium">
+                                {getInitials(getOtherParticipantName(selectedChat))}
+                              </AvatarFallback>
+                            </Avatar>
+                          ))}
+                          <div
+                            className={`max-w-[78%] sm:max-w-[65%] lg:max-w-[60%] rounded-[18px] px-3.5 py-2 ${isMe ? 'bg-emerald-600 text-white' : 'bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100'}`}
+                            style={{
+                              fontSize: `${chatSettings.fontSize}px`,
+                              fontStyle: chatSettings.fontStyle.includes('italic') ? 'italic' : 'normal',
+                              fontWeight: chatSettings.fontStyle.includes('bold') ? 'bold' : 'normal',
+                            }}
+                          >
+                            {hasAttachment && (
+                              <div className="mb-1.5 space-y-1.5">
+                                {msg.attachments?.map((attachment, attIdx) => (
+                                  <div key={attIdx} className="overflow-hidden rounded-[14px]">
+                                    {attachment.type === 'image' ? (
+                                      <a href={attachment.url} target="_blank" rel="noopener noreferrer" className="block cursor-pointer">
+                                        <img
+                                          src={attachment.url}
+                                          alt="Shared media"
+                                          className="w-full max-h-80 object-cover rounded-[14px] hover:scale-[1.01] transition-transform duration-200"
+                                        />
                                       </a>
-                                    </div>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          <p className="text-sm sm:text-base whitespace-pre-wrap break-words">{msg.content}</p>
-                          <span className={`text-[10px] mt-1 block ${isMe ? 'text-blue-100' : 'text-gray-400'}`}>
-                            {msg.createdAt ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
-                          </span>
+                                    ) : (
+                                      <div className={`flex items-center gap-2 p-2 rounded-[12px] ${isMe ? 'bg-white/15' : 'bg-black/[0.05] dark:bg-white/10'}`}>
+                                        <FileText className="w-5 h-5 flex-shrink-0" />
+                                        <span className="text-xs font-medium truncate flex-1">{attachment.name}</span>
+                                        <a
+                                          href={attachment.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="p-1 rounded transition-colors"
+                                        >
+                                          <Download className="w-4 h-4" />
+                                        </a>
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            {msg.content && <p className="whitespace-pre-wrap break-words leading-[1.35]">{msg.content}</p>}
+                          </div>
                         </div>
-                      </div>
+                        {!sameAsNext && time && (
+                          <p className={`text-[11px] leading-none text-neutral-400 mt-1 ${isMe ? 'text-right' : 'pl-9'}`}>{time}</p>
+                        )}
+                      </Fragment>
                     );
                   })}
-                </div>
+                </Fragment>
               ))}
               <div ref={messagesEndRef} />
             </div>
@@ -787,29 +827,24 @@ export default function Chat() {
 
             {/* Upload Progress */}
             {uploadingFile && (
-              <div className="px-4 py-2 bg-blue-50 dark:bg-blue-900/20 border-t border-blue-200 dark:border-blue-800">
-                <div className="flex items-center gap-3">
-                  <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                  <div className="flex-1">
-                    <p className="text-sm text-blue-900 dark:text-blue-200">Uploading file...</p>
-                    <div className="w-full bg-blue-200 dark:bg-blue-800 rounded-full h-1.5 mt-1">
-                      <div
-                        className="bg-blue-600 h-1.5 rounded-full transition-all"
-                        style={{ width: `${uploadProgress}%` }}
-                      />
-                    </div>
+              <div className="shrink-0 px-4 py-2 border-t border-black/[0.06] dark:border-white/10 flex items-center gap-3">
+                <Loader2 className="w-4 h-4 animate-spin text-emerald-600 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13px] text-neutral-600 dark:text-neutral-300">Uploading file…</p>
+                  <div className="w-full bg-neutral-200 dark:bg-neutral-800 rounded-full h-1 mt-1 overflow-hidden">
+                    <div
+                      className="bg-emerald-600 h-1 rounded-full transition-all duration-200 ease-out"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
                   </div>
-                  <span className="text-xs text-blue-600">{Math.round(uploadProgress)}%</span>
                 </div>
+                <span className="text-xs text-neutral-500 shrink-0">{Math.round(uploadProgress)}%</span>
               </div>
             )}
 
-            {/* Message Input */}
-            <footer className="sticky bottom-0 z-20 shrink-0 p-3 sm:p-4 bg-white/95 dark:bg-[#080a0f]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-white/10">
-              <form 
-                onSubmit={handleSendMessage}
-                className="liv-chat-composer-form relative flex flex-col gap-2 rounded-[24px] border p-3 transition-all max-w-[768px] mx-auto w-full"
-              >
+            {/* Composer: pinned to the bottom, flat pill input */}
+            <footer className="shrink-0 px-3 sm:px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] bg-white dark:bg-neutral-950 border-t border-black/[0.06] dark:border-white/10">
+              <form onSubmit={handleSendMessage} className="flex items-end gap-1.5 max-w-[900px] mx-auto w-full">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -817,99 +852,95 @@ export default function Chat() {
                   className="hidden"
                   accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
                 />
-
-                <div className="w-full">
-                  <textarea 
+                <div className="flex flex-1 min-w-0 items-end gap-0.5 rounded-[24px] bg-neutral-100 dark:bg-neutral-800 px-1.5 py-1 border border-black/[0.04] dark:border-white/[0.06] focus-within:border-neutral-300 dark:focus-within:border-white/20 transition-colors duration-150">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9 shrink-0 rounded-full text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-100 hover:bg-black/[0.05] dark:hover:bg-white/10"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingFile}
+                    title="Attach file"
+                    aria-label="Attach file"
+                  >
+                    <Paperclip className="w-5 h-5" />
+                  </Button>
+                  <div className="relative shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-9 w-9 rounded-full text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-100 hover:bg-black/[0.05] dark:hover:bg-white/10"
+                      onClick={() => setIsEmojiPickerOpen(!isEmojiPickerOpen)}
+                      title="Add emoji"
+                      aria-label="Add emoji"
+                    >
+                      <Smile className="w-5 h-5" />
+                    </Button>
+                    {isEmojiPickerOpen && (
+                      <div className="absolute bottom-12 left-0 z-50">
+                        <EmojiPicker
+                          onEmojiSelect={handleEmojiSelect}
+                          onClose={() => setIsEmojiPickerOpen(false)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <textarea
+                    ref={textareaRef}
                     value={messageInput}
-                    onChange={(e) => {
-                      setMessageInput(e.target.value);
-                      const target = e.target;
-                      target.style.height = "auto";
-                      target.style.height = `${Math.min(target.scrollHeight, 200)}px`;
-                    }}
+                    onChange={(e) => setMessageInput(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
+                      if (e.key === 'Enter' && !e.shiftKey) {
                         e.preventDefault();
                         handleSendMessage(e);
                       }
                     }}
+                    onFocus={() => setTimeout(() => scrollToBottom('auto'), 250)}
                     rows={1}
-                    placeholder="Type a message..." 
-                    className="liv-chat-textarea w-full min-h-[38px] max-h-[200px] bg-transparent resize-none border-none outline-none px-2 py-1.5 text-base focus:outline-none focus:ring-0"
+                    placeholder="Message…"
+                    aria-label="Message"
+                    className="liv-chat-textarea flex-1 min-w-0 max-h-[120px] bg-transparent resize-none border-none outline-none px-1.5 py-2 text-[16px] leading-5 placeholder:text-neutral-400 focus:outline-none focus:ring-0"
+                    style={{ fontFamily: 'inherit' }}
                   />
                 </div>
-
-                <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-white/5">
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 rounded-full text-slate-400 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-white/10"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={uploadingFile}
-                      title="Attach file"
-                    >
-                      <Paperclip className="w-4 h-4" />
-                    </Button>
-
-                    <div className="relative">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 rounded-full text-slate-400 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-white/10"
-                        onClick={() => setIsEmojiPickerOpen(!isEmojiPickerOpen)}
-                        title="Add emoji"
-                      >
-                        <Smile className="w-4 h-4" />
-                      </Button>
-                      {isEmojiPickerOpen && (
-                        <div className="absolute bottom-10 left-0 z-50">
-                          <EmojiPicker
-                            onEmojiSelect={handleEmojiSelect}
-                            onClose={() => setIsEmojiPickerOpen(false)}
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={handleVoiceInput}
-                      disabled={uploadingFile}
-                      className={`h-8 w-8 rounded-full flex items-center justify-center transition-colors ${isRecording ? "text-red-500 animate-pulse bg-red-500/10" : "text-slate-400 hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-white/10"}`}
-                      title="Voice Input"
-                    >
-                      <Mic className="w-4 h-4" />
-                    </Button>
-                  </div>
-
+                {messageInput.trim() ? (
                   <Button
                     type="submit"
-                    disabled={!messageInput.trim() || uploadingFile}
-                    className="liv-chat-send h-8 w-8 rounded-full p-0 transition-transform active:scale-95 flex items-center justify-center shrink-0"
+                    disabled={uploadingFile}
+                    size="icon"
+                    aria-label="Send message"
+                    className="liv-chat-send h-10 w-10 shrink-0 rounded-full p-0 bg-emerald-600 hover:bg-emerald-500 text-white transition-all duration-150 ease-out active:scale-95"
                   >
-                    <Send className="w-4 h-4" />
+                    <Send className="w-5 h-5" />
                   </Button>
-                </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleVoiceInput}
+                    disabled={uploadingFile}
+                    aria-label="Voice input"
+                    title="Voice input"
+                    className={`h-10 w-10 shrink-0 rounded-full transition-all duration-150 ease-out ${isRecording ? 'text-red-500 animate-pulse bg-red-500/10' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-100 hover:bg-black/[0.05] dark:hover:bg-white/10'}`}
+                  >
+                    <Mic className="w-5 h-5" />
+                  </Button>
+                )}
               </form>
             </footer>
           </>
         ) : (
           <div className="liv-chat-empty flex-1 flex flex-col items-center justify-center p-8 text-center">
-            <div className="w-20 h-20 bg-emerald-100 dark:bg-emerald-900/30 rounded-full flex items-center justify-center mb-6">
-              <MessageSquare className="w-10 h-10 text-emerald-600" />
-            </div>
-            <h2 className="text-2xl font-bold mb-2">Your Chat</h2>
-            <p className="text-gray-500 max-w-xs mb-8">
+            <MessageSquare className="w-12 h-12 text-neutral-300 dark:text-neutral-700 mb-4" />
+            <h2 className="text-xl font-semibold mb-2">Your Chat</h2>
+            <p className="text-neutral-500 max-w-xs mb-6">
               Select a conversation from the sidebar or start a new one to begin chatting.
             </p>
             <Button 
               onClick={() => setIsSearchOpen(true)}
-              className="rounded-full px-8 bg-emerald-500 hover:bg-emerald-600 text-white font-bold"
+              className="rounded-full px-6 bg-emerald-600 hover:bg-emerald-500 text-white font-medium transition-colors duration-150"
             >
               <Plus className="w-4 h-4 mr-2" />
               New Conversation
@@ -928,7 +959,7 @@ export default function Chat() {
       {/* New Chat Search Modal */}
       {isSearchOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-white dark:bg-gray-900 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
+          <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-[20px] shadow-lg overflow-hidden flex flex-col max-h-[80vh]">
             <div className="p-4 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
               <h3 className="text-lg font-bold">New Chat</h3>
               <Button variant="ghost" size="icon" onClick={() => { setIsSearchOpen(false); setSearchTerm(''); setSearchResults([]); setSearchError(null); }} className="rounded-full">
