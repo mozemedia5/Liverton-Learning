@@ -624,5 +624,21 @@ service cloud.firestore {
         request.resource.data.lessonId == resource.data.lessonId;
       allow delete: if false;
     }
+    // Mentor payout ledger. Balances are credited server-side when a learner
+    // payment completes and withdrawals are reserved server-side, so clients
+    // may only read their own account and payout requests — never write them.
+    // (Platform admins keep full access via the wildcard rule above.)
+    match /mentorPayouts/{mentorId} {
+      allow read: if isAuthenticated() && mentorId == currentUserId();
+      allow create, update, delete: if false;
+    }
+    match /mentorPayoutLedger/{entryId} {
+      allow read: if isAuthenticated() && resource.data.mentorId == currentUserId();
+      allow create, update, delete: if false;
+    }
+    match /payoutRequests/{requestId} {
+      allow read: if isAuthenticated() && resource.data.mentorId == currentUserId();
+      allow create, update, delete: if false;
+    }
   }
 }

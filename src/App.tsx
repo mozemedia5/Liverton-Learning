@@ -45,6 +45,11 @@ const Profile = lazy(() => import('@/pages/features/Profile'));
 const Settings = lazy(() => import('@/pages/features/Settings'));
 const Mentory = lazy(() => import('@/pages/features/Mentory'));
 const MentorProfilePage = lazy(() => import('@/pages/features/MentorProfilePage'));
+const MentorDeepAnalysisPage = lazy(() => import('@/pages/mentor/MentorDeepAnalysisPage'));
+const MentorRegistrationsPage = lazy(() => import('@/pages/mentor/MentorRegistrationsPage'));
+const MentorLessonAnalysisPage = lazy(() => import('@/pages/mentor/MentorLessonAnalysisPage'));
+const MentorEarningsPage = lazy(() => import('@/pages/mentor/MentorEarningsPage'));
+const MentorPayoutsPage = lazy(() => import('@/pages/mentor/MentorPayoutsPage'));
 
 // New Global Features
 const LivTeams = lazy(() => import('@/pages/features/liv-teams/LivTeams'));
@@ -264,6 +269,12 @@ function AppRoutes() {
       <Route path="/mentory" element={<ProtectedRoute><AuthenticatedLayout><Mentory /></AuthenticatedLayout></ProtectedRoute>} />
       <Route path="/mentory/profile/:mentorId" element={<ProtectedRoute><AuthenticatedLayout><MentorProfilePage /></AuthenticatedLayout></ProtectedRoute>} />
       <Route path="/mentory/:mentorshipId" element={<ProtectedRoute><AuthenticatedLayout><Mentory /></AuthenticatedLayout></ProtectedRoute>} />
+      {/* Mentor deep analysis: registrations, per-lesson earnings and payouts (teacher accounts) */}
+      <Route path="/mentor/analytics" element={<ProtectedRoute allowedRoles={['teacher']}><AuthenticatedLayout><MentorDeepAnalysisPage /></AuthenticatedLayout></ProtectedRoute>} />
+      <Route path="/mentor/analytics/registrations" element={<ProtectedRoute allowedRoles={['teacher']}><AuthenticatedLayout><MentorRegistrationsPage /></AuthenticatedLayout></ProtectedRoute>} />
+      <Route path="/mentor/analytics/lessons/:lessonId" element={<ProtectedRoute allowedRoles={['teacher']}><AuthenticatedLayout><MentorLessonAnalysisPage /></AuthenticatedLayout></ProtectedRoute>} />
+      <Route path="/mentor/analytics/earnings" element={<ProtectedRoute allowedRoles={['teacher']}><AuthenticatedLayout><MentorEarningsPage /></AuthenticatedLayout></ProtectedRoute>} />
+      <Route path="/mentor/analytics/payouts" element={<ProtectedRoute allowedRoles={['teacher']}><AuthenticatedLayout><MentorPayoutsPage /></AuthenticatedLayout></ProtectedRoute>} />
       <Route path="/updates" element={
         <ProtectedRoute allowedRoles={['student', 'teacher', 'school_admin', 'parent', 'platform_admin']}>
           <AuthenticatedLayout><Announcements /></AuthenticatedLayout>

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { FieldValue } from 'firebase-admin/firestore';
 import { applyCors, getAdminFirestore, json, parseBody, requireIdentity, safeString } from '../server.js';
+import { creditMentorEarning } from './mentorPayoutModule.js';
 
 function appUrl(req: VercelRequest) {
   return process.env.APP_URL?.trim() || process.env.PUBLIC_APP_URL?.trim() || (typeof req.headers.origin === 'string' ? req.headers.origin : '') || 'https://liverton-learning.vercel.app';
@@ -112,6 +113,9 @@ export async function handleFlutterwaveInitialize(req: VercelRequest, res: Verce
         txRef,
         userId: identity.uid,
         buyerId: identity.uid,
+        teacherId: String(lesson.teacherId || ''),
+        mentorId: String(lesson.teacherId || ''),
+        lessonKind: lesson.kind === 'video' ? 'video' : 'live',
         lessonId,
         teamId,
         teamName: String(team.name || ''),
@@ -168,6 +172,9 @@ export async function handleFlutterwaveInitialize(req: VercelRequest, res: Verce
         id: txRef,
         txRef,
         userId: identity.uid,
+        teacherId: String(lesson.teacherId || ''),
+        mentorId: String(lesson.teacherId || ''),
+        lessonKind: lesson.kind === 'video' ? 'video' : 'live',
         lessonId,
         item: lesson.title || 'Lesson',
         type: 'Lesson Purchase',
@@ -225,6 +232,8 @@ export async function handleFlutterwaveInitialize(req: VercelRequest, res: Verce
       id: txRef,
       txRef,
       userId: identity.uid,
+      teacherId: String(course.teacherId || ''),
+      mentorId: String(course.teacherId || ''),
       courseId,
       moduleId: courseId,
       item: course.title || 'Learning module',
@@ -357,6 +366,17 @@ export async function handleFlutterwaveVerify(req: VercelRequest, res: VercelRes
             verifiedAt: new Date(),
             updatedAt: new Date(),
           }, { merge: true });
+          await creditMentorEarning(transactionWriter, db, {
+            mentorId: String(lesson.teacherId || payment.teacherId || payment.mentorId || ''),
+            mentorName: String(lesson.teacherName || ''),
+            amount: expectedAmount,
+            currency: expectedCurrency,
+            paymentId: txRef,
+            lessonId,
+            kind: lesson.kind === 'video' ? 'video' : 'live',
+            itemTitle: String(lesson.title || payment.item || 'Lesson'),
+            buyerName: String(payment.teamName || team.name || identity.name || ''),
+          });
         });
         return json(res, 200, { verified: true, accessGranted: true, lessonId, teamId });
       }
@@ -387,6 +407,17 @@ export async function handleFlutterwaveVerify(req: VercelRequest, res: VercelRes
           verifiedAt: new Date(),
           updatedAt: new Date(),
         }, { merge: true });
+        await creditMentorEarning(transactionWriter, db, {
+          mentorId: String(lesson.teacherId || payment.teacherId || payment.mentorId || ''),
+          mentorName: String(lesson.teacherName || ''),
+          amount: expectedAmount,
+          currency: expectedCurrency,
+          paymentId: txRef,
+          lessonId,
+          kind: lesson.kind === 'video' ? 'video' : 'live',
+          itemTitle: String(lesson.title || payment.item || 'Lesson'),
+          buyerName: identity.name || identity.email || '',
+        });
       });
       return json(res, 200, { verified: true, accessGranted: true, lessonId });
     }
@@ -424,6 +455,16 @@ export async function handleFlutterwaveVerify(req: VercelRequest, res: VercelRes
         verifiedAt: new Date(),
         updatedAt: new Date(),
       }, { merge: true });
+      await creditMentorEarning(transactionWriter, db, {
+        mentorId: String(course.teacherId || payment.teacherId || payment.mentorId || ''),
+        amount: expectedAmount,
+        currency: expectedCurrency,
+        paymentId: txRef,
+        courseId,
+        kind: 'course',
+        itemTitle: String(course.title || payment.item || 'Learning module'),
+        buyerName: identity.name || identity.email || '',
+      });
     });
     return json(res, 200, { verified: true, accessGranted: true, courseId });
   } catch (error) {

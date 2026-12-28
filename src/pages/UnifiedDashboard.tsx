@@ -7,6 +7,7 @@ import { getAllLessons, getStudentEnrolledLessons, type ZoomLesson } from '@/lib
 import { listMentorProfiles, listMyMentorFollows } from '@/services/mentoryService';
 import type { MentorProfile } from '@/types/mentory';
 import { LessonCard, isLiveLesson, lessonStart, useNow } from '@/components/lessons/lessonUi';
+import MentorEarningsSection from '@/components/mentor/MentorEarningsSection';
 
 const tiles = [
   { title: 'Mentory', description: 'Mentors you follow and their upcoming live lessons.', path: '/mentory', icon: GraduationCap },
@@ -97,6 +98,9 @@ export default function UnifiedDashboard() {
         <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Welcome, {firstName}</h1>
         <p className="mt-1.5 max-w-2xl text-slate-600 dark:text-slate-300">Live lessons from your mentors, upcoming sessions, and everything you need in two-tap reach.</p>
       </header>
+
+      {/* Mentors: registrations, earnings and payouts for your own lessons */}
+      <MentorEarningsSection />
 
       {/* Square shortcut tiles — 2 columns, no duplicates of the navbar */}
       <section aria-label="Quick access" className="grid grid-cols-2 gap-3 sm:gap-4">
