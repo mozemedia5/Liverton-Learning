@@ -55,6 +55,7 @@ import { ChatSettingsEnhanced } from '@/components/ChatSettingsEnhanced';
 import { EmojiPicker } from '@/components/EmojiPicker';
 import { DeleteChatConfirmation } from '@/components/DeleteChatConfirmation';
 import { groupMessagesByDate } from '@/lib/dateUtils';
+import { useChatScrollAndComposer } from '@/hooks/useChatScrollAndComposer';
 import { DateSeparator } from '@/components/DateSeparator';
 
 export default function Chat() {
@@ -112,40 +113,22 @@ export default function Chat() {
     dataProtectionEnabled: false,
   });
   
-  const messagesScrollRef = useRef<HTMLDivElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const nearBottomRef = useRef(true);
-  const activeChatRef = useRef<string | null>(null);
 
-  // Scroll only the message list (never the page) to the latest message.
-  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
-    const el = messagesScrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior });
-    else messagesEndRef.current?.scrollIntoView({ behavior });
-  };
-
-  useEffect(() => {
-    if (!messages.length) return;
-    const switchedChat = activeChatRef.current !== (selectedChat?.id ?? null);
-    activeChatRef.current = selectedChat?.id ?? null;
-    const last = messages[messages.length - 1];
-    const mine = !!currentUser && last.senderId === currentUser.uid;
-    if (switchedChat || mine || nearBottomRef.current) {
-      scrollToBottom(switchedChat ? 'auto' : 'smooth');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, selectedChat?.id, currentUser?.uid]);
-
-  // Grow the composer up to ~5 lines, then scroll inside it.
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
-    el.style.overflowY = el.scrollHeight > 120 ? 'auto' : 'hidden';
-  }, [messageInput]);
+  // Message-list scrolling + composer auto-grow (shared with the e2e fixture).
+  const {
+    messagesScrollRef,
+    messagesEndRef,
+    textareaRef,
+    handleMessagesScroll,
+    handleComposerFocus,
+  } = useChatScrollAndComposer<Message>({
+    messages,
+    activeChatId: selectedChat?.id ?? null,
+    currentUserId: currentUser?.uid,
+    getSenderId: (message) => message.senderId,
+    composerValue: messageInput,
+  });
 
   // Listen to user's chats (+ honor /chat/:chatId deep links)
   useEffect(() => {
@@ -735,10 +718,7 @@ export default function Chat() {
             {/* Messages: the only scrolling region */}
             <div
               ref={messagesScrollRef}
-              onScroll={(e) => {
-                const el = e.currentTarget;
-                nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-              }}
+              onScroll={handleMessagesScroll}
               className="liv-chat-messages flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-4 py-2"
               style={getWallpaperStyle()}
             >
@@ -896,7 +876,7 @@ export default function Chat() {
                         handleSendMessage(e);
                       }
                     }}
-                    onFocus={() => setTimeout(() => scrollToBottom('auto'), 250)}
+                    onFocus={handleComposerFocus}
                     rows={1}
                     placeholder="Message…"
                     aria-label="Message"
